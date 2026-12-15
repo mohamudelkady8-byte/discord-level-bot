@@ -95,24 +95,30 @@ export function levelOf(totalXp) {
 function getMember(settings, userId) {
   settings.members ??= {};
 
-  return (settings.members[userId] ??= {
+  const member = settings.members[userId] ??= {
     xp: 0,
     last: 0,
     messages: 0,
     studyMs: 0,
     studySessions: 0
-  });
+  };
+
+  member.studyMs ??= 0;
+  member.studySessions ??= 0;
+  member.messages ??= 0;
+
+  return member;
 }
 
 function getStudyRoom(settings, channelId) {
   settings.studyRooms ??= {};
 
-  return (settings.studyRooms[channelId] ??= {
+  return settings.studyRooms[channelId] ??= {
     focusMinutes: 25,
     breakMinutes: 5,
     panelMessageId: null,
     timer: null
-  });
+  };
 }
 
 function formatStudyTime(ms = 0) {
@@ -240,32 +246,61 @@ async function createRankCard(user, member, level, rank, into, needed) {
   );
 }
 
-function buildTimerPanel(room, channelId) {
+function buildTimerPanel(room) {
   const timer = room.timer;
 
   const embed = new EmbedBuilder()
-    .setColor(timer ? 0x57f287 : 0x5865f2)
+    .setColor(
+      !timer ? 0x5865f2 :
+      timer.phase === 'break' ? 0x57b8f2 : 0x57f287
+    )
     .setTitle('📚 تايمر المذاكرة الجماعي');
 
   if (timer) {
-    const participantCount = Object.keys(timer.participants ?? {}).length;
+    const participantCount =
+      Object.keys(timer.participants ?? {}).length;
+
+    const phaseName =
+      timer.phase === 'break' ? '☕ وقت الراحة' : '📖 وقت التركيز';
 
     embed.setDescription(
-      `**الحالة:** ${timer.phase === 'break' ? 'وقت الراحة' : 'وقت التركيز'}\n` +
+      `**الحالة:** ${phaseName}\n` +
       `**ينتهي:** <t:${Math.floor(timer.endsAt / 1000)}:R>\n` +
-      `**المشاركون:** ${participantCount} عضو`
+      `**المشاركون:** ${participantCount} عضو\n\n` +
+      'انضم للجلسة عشان يتحسب وقتك.'
+    );
+
+    embed.addFields(
+      {
+        name: 'مدة التركيز',
+        value: `${timer.focusMinutes} دقيقة`,
+        inline: true
+      },
+      {
+        name: 'مدة الراحة',
+        value: `${timer.breakMinutes} دقيقة`,
+        inline: true
+      }
     );
   } else {
     embed.setDescription(
       'اختار مدة التركيز ومدة الراحة، وبعدها اضغط ابدأ.\n' +
-      'التايمر واحد فقط في الروم، وكل عضو ينضم يتحسب له وقته من لحظة انضمامه.'
+      'التايمر واحد فقط في الروم، وكل عضو ينضم يتحسب له وقته.'
+    );
+
+    embed.addFields(
+      {
+        name: 'مدة التركيز',
+        value: `${room.focusMinutes} دقيقة`,
+        inline: true
+      },
+      {
+        name: 'مدة الراحة',
+        value: `${room.breakMinutes} دقيقة`,
+        inline: true
+      }
     );
   }
-
-  embed.addFields(
-    { name: 'مدة التركيز', value: `${room.focusMinutes} دقيقة`, inline: true },
-    { name: 'مدة الراحة', value: `${room.breakMinutes} دقيقة`, inline: true }
-  );
 
   const focusMenu = new StringSelectMenuBuilder()
     .setCustomId('study:focus')
@@ -305,6 +340,7 @@ function buildTimerPanel(room, channelId) {
         .setCustomId('study:join')
         .setLabel('انضم للجلسة')
         .setStyle(ButtonStyle.Success),
+
       new ButtonBuilder()
         .setCustomId('study:stop')
         .setLabel('إيقاف التايمر')
@@ -338,7 +374,7 @@ async function showTimerPanel(message) {
   }
 
   if (panel) {
-    await panel.edit(buildTimerPanel(room, message.channelId));
+    await panel.edit(buildTimerPanel(room));
 
     const link =
       `https://discord.com/channels/${message.guild.id}/` +
@@ -348,9 +384,7 @@ async function showTimerPanel(message) {
     return;
   }
 
-  panel = await message.channel.send(
-    buildTimerPanel(room, message.channelId)
-  );
+  panel = await message.channel.send(buildTimerPanel(room));
 
   room.panelMessageId = panel.id;
   touch();
@@ -363,7 +397,14 @@ function timerKey(guildId, channelId) {
   return `${guildId}:${channelId}`;
 }
 
-function scheduleRoomTimer(client, guildId, channelId, startedAt, endsAt) {
+function scheduleRoomTimer(
+  client,
+  guildId,
+  channelId,
+  startedAt,
+  endsAt,
+  phase
+) {
   const key = timerKey(guildId, channelId);
 
   const oldTimer = runningTimers.get(key);
@@ -373,19 +414,459 @@ function scheduleRoomTimer(client, guildId, channelId, startedAt, endsAt) {
 
   const timeout = setTimeout(() => {
     runningTimers.delete(key);
-    finishRoomTimer(client, guildId, channelId, startedAt, 'finished')
-      .catch((err) => console.error('[level-bot] timer finish error:', err));
+
+    handleTimerEnd(
+      client,
+      guildId,
+      channelId,
+      startedAt,
+      phase
+    ).catch((err) =>
+      console.error('[level-bot] timer error:', err)
+    );
   }, delay);
 
   runningTimers.set(key, timeout);
 }
 
-async function finishRoomTimer(client, guildId, channelId, expectedStartedAt, reason) {
+function creditCurrentPhase(timer, endTime) {
+  timer.creditedMs ??= {};
+
+  for (const [userId, joinedAt] of Object.entries(
+    timer.participants ?? {}
+  )) {
+    const earnedMs = Math.max(0, endTime - joinedAt);
+
+    timer.creditedMs[userId] =
+      (timer.creditedMs[userId] ?? 0) + earnedMs;
+  }
+}
+
+async function finishRoomTimer(
+  client,
+  guildId,
+  channelId,
+  expectedStartedAt,
+  reason
+) {
   const settings = await getGuild(guildId);
   const room = getStudyRoom(settings, channelId);
   const timer = room.timer;
 
   if (!timer || timer.startedAt !== expectedStartedAt) return;
+
+  const key = timerKey(guildId, channelId);
+  const timeout = runningTimers.get(key);
+
+  if (timeout) clearTimeout(timeout);
+  runningTimers.delete(key);
+
+  const endTime = reason === 'finished'
+    ? timer.endsAt
+    : Math.min(Date.now(), timer.endsAt);
+
+  creditCurrentPhase(timer, endTime);
+
+  for (const [userId, earnedMs] of Object.entries(
+    timer.creditedMs ?? {}
+  )) {
+    if (earnedMs <= 0) continue;
+
+    const member = getMember(settings, userId);
+
+    member.studyMs = (member.studyMs ?? 0) + earnedMs;
+
+    if (earnedMs >= 60_000) {
+      member.studySessions = (member.studySessions ?? 0) + 1;
+    }
+  }
+
+  room.timer = null;
+
+  touch();
+  await flush();
+
+  const channel = await client.channels.fetch(channelId).catch(() => null);
+
+  if (channel) {
+    const panel = room.panelMessageId
+      ? await channel.messages.fetch(room.panelMessageId).catch(() => null)
+      : null;
+
+    if (panel) {
+      await panel.edit(buildTimerPanel(room)).catch(() => {});
+    }
+
+    await channel.send(
+      reason === 'finished'
+        ? '✅ انتهت جلسة المذاكرة والراحة! تم حفظ وقت المشاركين.'
+        : 'تم إيقاف التايمر وحفظ وقت المشاركين.'
+    ).catch(() => {});
+  }
+}
+
+async function handleTimerEnd(
+  client,
+  guildId,
+  channelId,
+  expectedStartedAt,
+  expectedPhase
+) {
+  const settings = await getGuild(guildId);
+  const room = getStudyRoom(settings, channelId);
+  const timer = room.timer;
+
+  if (
+    !timer ||
+    timer.startedAt !== expectedStartedAt ||
+    timer.phase !== expectedPhase
+  ) {
+    return;
+  }
+
+  if (timer.phase === 'focus') {
+    const breakStartedAt = timer.endsAt;
+
+    creditCurrentPhase(timer, breakStartedAt);
+
+    timer.phase = 'break';
+
+    timer.participants = Object.fromEntries(
+      Object.keys(timer.participants ?? {}).map((userId) => [
+        userId,
+        breakStartedAt
+      ])
+    );
+
+    timer.endsAt =
+      breakStartedAt + timer.breakMinutes * 60_000;
+
+    touch();
+    await flush();
+
+    const channel = await client.channels.fetch(channelId).catch(() => null);
+
+    if (channel) {
+      const panel = room.panelMessageId
+        ? await channel.messages.fetch(room.panelMessageId).catch(() => null)
+        : null;
+
+      if (panel) {
+        await panel.edit(buildTimerPanel(room)).catch(() => {});
+      }
+
+      await channel.send(
+        `☕ انتهى وقت التركيز! بدأت الراحة لمدة **${timer.breakMinutes} دقيقة**.`
+      ).catch(() => {});
+    }
+
+    scheduleRoomTimer(
+      client,
+      guildId,
+      channelId,
+      expectedStartedAt,
+      timer.endsAt,
+      'break'
+    );
+
+    return;
+  }
+
+  await finishRoomTimer(
+    client,
+    guildId,
+    channelId,
+    expectedStartedAt,
+    'finished'
+  );
+}
+
+export async function resumeTimers(client) {
+  for (const guild of client.guilds.cache.values()) {
+    const settings = await getGuild(guild.id);
+    settings.studyRooms ??= {};
+
+    for (const [channelId, room] of Object.entries(settings.studyRooms)) {
+      if (!room.timer) continue;
+
+      const timer = room.timer;
+
+      timer.creditedMs ??= {};
+      timer.participants ??= {};
+      timer.phase ??= 'focus';
+
+      if (timer.endsAt <= Date.now()) {
+        await handleTimerEnd(
+          client,
+          guild.id,
+          channelId,
+          timer.startedAt,
+          timer.phase
+        );
+      } else {
+        scheduleRoomTimer(
+          client,
+          guild.id,
+          channelId,
+          timer.startedAt,
+          timer.endsAt,
+          timer.phase
+        );
+      }
+    }
+  }
+}
+
+export async function onMessage(message) {
+  if (!message.guild || message.author.bot) return;
+
+  const content = message.content.trim();
+  const settings = await getGuild(message.guild.id);
+
+  if (content === 'بروف') {
+    const member = getMember(settings, message.author.id);
+    const { level, into, needed } = levelOf(member.xp);
+
+    const sorted = Object.entries(settings.members)
+      .sort((a, b) => b[1].xp - a[1].xp);
+
+    const position = sorted.findIndex(([id]) => id === message.author.id);
+    const rank = position === -1 ? 0 : position + 1;
+
+    const card = await createRankCard(
+      message.author,
+      member,
+      level,
+      rank,
+      into,
+      needed
+    );
+
+    await message.reply({
+      content:
+        `📚 **وقت المذاكرة:** ${formatStudyTime(member.studyMs)}\n` +
+        `🎯 **عدد الجلسات:** ${member.studySessions ?? 0}`,
+      files: [card]
+    });
+
+    return;
+  }
+
+  if (content === 'تايمر') {
+    await showTimerPanel(message);
+    return;
+  }
+
+  settings.ignored ??= [];
+
+  if (settings.ignored.includes(message.channelId)) return;
+
+  const member = getMember(settings, message.author.id);
+  const now = Date.now();
+
+  member.messages++;
+
+  if (now - member.last < COOLDOWN_MS) {
+    touch();
+    return;
+  }
+
+  const before = levelOf(member.xp).level;
+
+  member.xp += 15 + Math.floor(Math.random() * 11);
+  member.last = now;
+
+  touch();
+
+  const after = levelOf(member.xp).level;
+
+  if (after > before) {
+    const channel =
+      (settings.channelId &&
+        message.guild.channels.cache.get(settings.channelId)) ||
+      message.channel;
+
+    await channel.send({
+      content: `<@${message.author.id}> reached level **${after}**.`
+    }).catch(() => {});
+  }
+}
+
+export async function handleInteraction(interaction) {
+  if (!interaction.guildId || !interaction.channelId) return;
+
+  const customId = interaction.customId;
+
+  if (
+    !customId ||
+    !customId.startsWith('study:')
+  ) {
+    return;
+  }
+
+  const settings = await getGuild(interaction.guildId);
+  const room = getStudyRoom(settings, interaction.channelId);
+
+  if (customId === 'study:focus' || customId === 'study:break') {
+    if (room.timer) {
+      await interaction.reply({
+        content: 'مينفعش تغير الإعدادات أثناء تشغيل التايمر.',
+        ephemeral: true
+      });
+      return;
+    }
+
+    const value = Number(interaction.values[0]);
+
+    const allowedValues = customId === 'study:focus'
+      ? [15, 25, 30, 45, 60, 90, 120]
+      : [5, 10, 15, 20, 30];
+
+    if (!allowedValues.includes(value)) {
+      await interaction.reply({
+        content: 'المدة المختارة غير صحيحة.',
+        ephemeral: true
+      });
+      return;
+    }
+
+    if (customId === 'study:focus') {
+      room.focusMinutes = value;
+    } else {
+      room.breakMinutes = value;
+    }
+
+    touch();
+    await flush();
+
+    await interaction.update(buildTimerPanel(room));
+    return;
+  }
+
+  if (customId === 'study:start') {
+    if (room.timer) {
+      await interaction.reply({
+        content: 'فيه تايمر شغال بالفعل في الروم.',
+        ephemeral: true
+      });
+      return;
+    }
+
+    const now = Date.now();
+
+    room.timer = {
+      startedAt: now,
+      endsAt: now + room.focusMinutes * 60_000,
+      focusMinutes: room.focusMinutes,
+      breakMinutes: room.breakMinutes,
+      startedBy: interaction.user.id,
+      phase: 'focus',
+      participants: {
+        [interaction.user.id]: now
+      },
+      creditedMs: {}
+    };
+
+    touch();
+    await flush();
+
+    scheduleRoomTimer(
+      interaction.client,
+      interaction.guildId,
+      interaction.channelId,
+      now,
+      room.timer.endsAt,
+      'focus'
+    );
+
+    await interaction.update(buildTimerPanel(room));
+    return;
+  }
+
+  if (customId === 'study:join') {
+    if (!room.timer) {
+      await interaction.reply({
+        content: 'مفيش تايمر شغال حاليًا.',
+        ephemeral: true
+      });
+      return;
+    }
+
+    room.timer.participants ??= {};
+
+    if (
+      Object.prototype.hasOwnProperty.call(
+        room.timer.participants,
+        interaction.user.id
+      )
+    ) {
+      await interaction.reply({
+        content: 'أنت بالفعل منضم للجلسة.',
+        ephemeral: true
+      });
+      return;
+    }
+
+    room.timer.participants[interaction.user.id] = Date.now();
+
+    touch();
+    await flush();
+
+    await interaction.update(buildTimerPanel(room));
+    return;
+  }
+
+  if (customId === 'study:stop') {
+    if (!room.timer) {
+      await interaction.reply({
+        content: 'مفيش تايمر شغال حاليًا.',
+        ephemeral: true
+      });
+      return;
+    }
+
+    const isStarter =
+      room.timer.startedBy === interaction.user.id;
+
+    const isAdmin = interaction.memberPermissions?.has(
+      PermissionFlagsBits.ManageGuild
+    );
+
+    if (!isStarter && !isAdmin) {
+      await interaction.reply({
+        content: 'إيقاف التايمر متاح للشخص اللي بدأه أو للمشرفين فقط.',
+        ephemeral: true
+      });
+      return;
+    }
+
+    const startedAt = room.timer.startedAt;
+
+    await interaction.deferUpdate();
+
+    await finishRoomTimer(
+      interaction.client,
+      interaction.guildId,
+      interaction.channelId,
+      startedAt,
+      'stopped'
+    );
+  }
+}
+
+export async function handleCommand(interaction) {
+  const settings = await getGuild(interaction.guildId);
+  settings.ignored ??= [];
+
+  if (interaction.commandName === 'rank') {
+    const user =
+      interaction.options.getUser('user') ?? interaction.user;
+
+    const member = getMember(settings, user.id);
+    const { level, into, needed } = levelOf(member.xp);
+
+    const sorted = Object.entries(settings.members)
+      .sort((a, b) => b[er.startedAt !== expectedStartedAt) return;
 
   const key = timerKey(guildId, channelId);
   const timeout = runningTimers.get(key);
