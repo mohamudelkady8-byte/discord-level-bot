@@ -1,7 +1,8 @@
+
 {
   "name": "fadehost-level-bot",
   "version": "1.0.0",
-  "description": "Experience for chatting, levels, a leaderboard and level-up messages. Hosted by FadeHost.",
+  "description": "Experience for chatting, levels, a leaderboard and level-up messages.",
   "type": "module",
   "main": "index.js",
   "scripts": {
@@ -11,7 +12,8 @@
     "node": ">=20"
   },
   "dependencies": {
-    "discord.js": "^14.16.3"
+    "discord.js": "^14.16.3",
+    "@napi-rs/canvas": "^0.1.80"
   },
   "license": "MIT"
 }
