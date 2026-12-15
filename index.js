@@ -11,7 +11,8 @@ import {
   commands,
   handleCommand,
   onMessage,
-  handleInteraction
+  handleInteraction,
+  resumeTimers
 } from './src/levels.js';
 
 import { flush } from './src/store.js';
@@ -46,6 +47,13 @@ client.once(Events.ClientReady, async (c) => {
     console.log('[level-bot] slash commands registered');
   } catch (err) {
     console.error('[level-bot] command registration error:', err.message);
+  }
+
+  try {
+    await resumeTimers(client);
+    console.log('[level-bot] study timers restored');
+  } catch (err) {
+    console.error('[level-bot] timer restore error:', err);
   }
 });
 
