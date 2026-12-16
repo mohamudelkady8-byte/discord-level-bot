@@ -70,143 +70,61 @@ export const commands = [
 const COOLDOWN_MS = 60_000;
 const FOCUS_OPTIONS = [15, 25, 30, 45, 60, 90, 120];
 const BREAK_OPTIONS = [5, 10, 15, 20, 30];
+
+// كل كام ثانية صورة التايمر تتحدث (قللها لو عاوز أدق، بس ماتنزلش عن 10 ثواني)
 const TIMER_REFRESH_MS = 20_000;
 
+// أشكال الخلفية اللي يقدر العضو يختار منها
 const THEMES = {
-  sakura_night: {
-    label: 'ساكورا ليلي',
-    emoji: '🌸',
+  night: {
+    label: 'ليلي',
+    emoji: '🌙',
     color: 0x6f7cd8,
-    bg: ['#181c46', '#2b336e', '#4c579e'],
-    glow: 'rgba(182, 192, 255, 0.24)',
-    accent: ['#9ab0ff', '#d6b4ff'],
+    bg: ['#070b26', '#16205a', '#3b4590'],
+    glow: 'rgba(150,160,255,0.22)',
+    accent: ['#8fa0ff', '#c79bff'],
     stars: true,
     moon: true,
-    sakuraBranches: true,
-    aurora: null,
-    particles: '235, 225, 255'
+    petals: '214,196,255'
   },
-  midnight_cosmos: {
-    label: 'مجرة منتصف الليل',
-    emoji: '🌌',
-    color: 0x5c6bc0,
-    bg: ['#06081a', '#12183b', '#241b4d'],
-    glow: 'rgba(130, 150, 255, 0.24)',
-    accent: ['#7986cb', '#ce93d8'],
-    stars: true,
-    moon: false,
-    sakuraBranches: false,
-    aurora: ['rgba(100,255,218,0.14)', 'rgba(159,168,218,0.16)'],
-    particles: '200, 215, 255'
-  },
-  nordic_aurora: {
-    label: 'شفق قطبي',
-    emoji: '🌠',
-    color: 0x26a69a,
-    bg: ['#04131c', '#0b2b3b', '#144954'],
-    glow: 'rgba(92, 242, 214, 0.20)',
-    accent: ['#64ffda', '#4dd0e1'],
-    stars: true,
-    moon: true,
-    sakuraBranches: false,
-    aurora: ['rgba(72,245,196,0.22)', 'rgba(56,189,248,0.14)'],
-    particles: '170, 255, 235'
-  },
-  sunset_horizon: {
-    label: 'غروب بنفسجي',
+  sunset: {
+    label: 'غروب',
     emoji: '🌇',
     color: 0xe0745a,
-    bg: ['#241142', '#8e2d63', '#f0944d'],
-    glow: 'rgba(255, 186, 115, 0.24)',
-    accent: ['#ffb76b', '#ff758f'],
+    bg: ['#1f1147', '#9b2f67', '#f09a4d'],
+    glow: 'rgba(255,190,120,0.22)',
+    accent: ['#ffb36b', '#ff6f91'],
     stars: false,
     moon: false,
-    sakuraBranches: false,
-    aurora: ['rgba(255,154,118,0.16)', 'rgba(251,194,235,0.14)'],
-    particles: '255, 224, 178'
+    petals: null
   },
-  emerald_forest: {
-    label: 'غابة زمردية',
+  forest: {
+    label: 'غابة',
     emoji: '🌲',
     color: 0x2f9e6f,
-    bg: ['#051a12', '#0d4230', '#1d6b50'],
-    glow: 'rgba(110, 255, 185, 0.18)',
-    accent: ['#69f0ae', '#26c6da'],
+    bg: ['#04170f', '#0d4031', '#2f7d5a'],
+    glow: 'rgba(120,255,190,0.16)',
+    accent: ['#7dffb5', '#3ad6a0'],
     stars: true,
     moon: false,
-    sakuraBranches: false,
-    aurora: ['rgba(52,211,153,0.14)', 'rgba(16,185,129,0.10)'],
-    particles: '185, 255, 220'
+    petals: null
   },
-  lavender_mist: {
-    label: 'ضباب اللافندر',
-    emoji: '🪻',
-    color: 0x9b72cf,
-    bg: ['#1b1230', '#3a2666', '#674799'],
-    glow: 'rgba(216, 180, 254, 0.22)',
-    accent: ['#e9d5ff', '#c084fc'],
-    stars: true,
-    moon: true,
-    sakuraBranches: false,
-    aurora: null,
-    particles: '243, 232, 255'
-  },
-  ocean_abyss: {
-    label: 'أعماق المحيط',
-    emoji: '🌊',
-    color: 0x1e88e5,
-    bg: ['#041326', '#0a2b52', '#124b7d'],
-    glow: 'rgba(100, 205, 255, 0.20)',
-    accent: ['#64b5f6', '#4dd0e1'],
-    stars: false,
-    moon: false,
-    sakuraBranches: false,
-    aurora: ['rgba(56,189,248,0.18)', 'rgba(14,165,233,0.12)'],
-    particles: '186, 230, 253'
-  },
-  amber_lofi: {
-    label: 'لو-فاي دافئ',
-    emoji: '🕯️',
-    color: 0xd9822b,
-    bg: ['#1f130a', '#472812', '#75411c'],
-    glow: 'rgba(255, 183, 77, 0.22)',
-    accent: ['#ffcc80', '#ff8a65'],
-    stars: false,
-    moon: false,
-    sakuraBranches: false,
-    aurora: null,
-    particles: '255, 224, 178'
-  },
-  crimson_dusk: {
-    label: 'شفق قرمزي',
-    emoji: '🌺',
-    color: 0xc23b5a,
-    bg: ['#1d0918', '#541434', '#8f2448'],
-    glow: 'rgba(255, 120, 160, 0.20)',
-    accent: ['#ff80ab', '#ea80fc'],
-    stars: true,
-    moon: false,
-    sakuraBranches: false,
-    aurora: null,
-    particles: '255, 205, 224'
-  },
-  minimal_slate: {
-    label: 'داكن بسيط',
-    emoji: '🖤',
+  minimal: {
+    label: 'بسيط',
+    emoji: '⬛',
     color: 0x2b2d31,
-    bg: ['#121316', '#1b1d22', '#252830'],
-    glow: 'rgba(255, 255, 255, 0.08)',
-    accent: ['#e2e8f0', '#94a3b8'],
+    bg: ['#16171b', '#1e2026', '#272a31'],
+    glow: 'rgba(255,255,255,0.06)',
+    accent: ['#e4e6ee', '#9aa0b4'],
     stars: false,
     moon: false,
-    sakuraBranches: false,
-    aurora: null,
-    particles: '226, 232, 240'
+    petals: null
   }
 };
 
 const runningTimers = new Map();
 const refreshers = new Map();
+
 export const xpForLevel = (level) =>
   5 * level * level + 50 * level + 100;
 
@@ -239,6 +157,7 @@ function getMember(settings, userId) {
   return member;
 }
 
+// ترتيب العضو في السيرفر + إجمالي الأعضاء
 function getRank(settings, userId) {
   const sorted = Object.entries(settings.members ?? {})
     .sort((a, b) => (b[1].xp ?? 0) - (a[1].xp ?? 0));
@@ -257,14 +176,14 @@ function getStudyRoom(settings, channelId) {
   const room = settings.studyRooms[channelId] ??= {
     focusMinutes: 25,
     breakMinutes: 5,
-    style: 'sakura_night',
+    style: 'night',
     panelMessageId: null,
     timer: null
   };
 
   room.focusMinutes ??= 25;
   room.breakMinutes ??= 5;
-  room.style ??= 'sakura_night';
+  room.style ??= 'night';
   room.panelMessageId ??= null;
   room.timer ??= null;
 
@@ -306,6 +225,9 @@ function seeded(seed) {
   };
 }
 
+// ---------------------------------------------------------------------
+// كارت البروفايل
+// ---------------------------------------------------------------------
 async function createRankCard({
   displayName,
   avatarURL,
@@ -374,7 +296,7 @@ async function createRankCard({
   ctx.font = 'bold 28px sans-serif';
   ctx.fillText(`LEVEL ${level}`, 302, 220);
 
-  ctx.fillStyle = '#30396c';
+ctx.fillStyle = '#30396c';
   roundedRect(ctx, 850, 125, 155, 112, 22);
   ctx.fill();
 
@@ -466,112 +388,10 @@ async function buildProfile(settings, user, guildMember) {
     files: [card]
   };
 }
-function drawSakuraBranches(ctx, W, H, rand) {
-  ctx.save();
-  ctx.strokeStyle = 'rgba(25, 22, 46, 0.72)';
-  ctx.lineCap = 'round';
 
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.moveTo(W + 10, 42);
-  ctx.quadraticCurveTo(W * 0.76, 55, W * 0.56, 18);
-  ctx.stroke();
-
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(W * 0.84, 46);
-  ctx.quadraticCurveTo(W * 0.74, 92, W * 0.66, 118);
-  ctx.stroke();
-
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(-10, 28);
-  ctx.quadraticCurveTo(W * 0.16, 48, W * 0.30, 12);
-  ctx.stroke();
-
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.moveTo(-15, H - 15);
-  ctx.quadraticCurveTo(W * 0.16, H - 75, W * 0.31, H - 155);
-  ctx.stroke();
-
-  ctx.lineWidth = 3.5;
-  ctx.beginPath();
-  ctx.moveTo(W * 0.12, H - 52);
-  ctx.quadraticCurveTo(W * 0.26, H - 45, W * 0.38, H - 78);
-  ctx.stroke();
-
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.moveTo(W + 15, H - 10);
-  ctx.quadraticCurveTo(W * 0.82, H - 80, W * 0.68, H - 165);
-  ctx.stroke();
-
-  ctx.lineWidth = 3.5;
-  ctx.beginPath();
-  ctx.moveTo(W * 0.85, H - 55);
-  ctx.quadraticCurveTo(W * 0.72, H - 50, W * 0.58, H - 85);
-  ctx.stroke();
-
-  const drawBlossom = (x, y, scale, angle) => {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle);
-    ctx.scale(scale, scale);
-
-    for (let p = 0; p < 5; p++) {
-      ctx.save();
-      ctx.rotate((p * Math.PI * 2) / 5);
-      ctx.fillStyle = p % 2 === 0
-        ? 'rgba(248, 226, 244, 0.92)'
-        : 'rgba(232, 194, 232, 0.88)';
-      ctx.beginPath();
-      ctx.ellipse(0, -10, 6.5, 11, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    ctx.fillStyle = 'rgba(255, 210, 150, 0.95)';
-    ctx.beginPath();
-    ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  };
-
-  const clusterPoints = [
-    [W * 0.63, 24], [W * 0.71, 46], [W * 0.78, 30], [W * 0.87, 54], [W * 0.94, 38],
-    [W * 0.68, 95], [W * 0.75, 75], [W * 0.06, 36], [W * 0.15, 54], [W * 0.24, 28],
-    [W * 0.05, H - 30], [W * 0.11, H - 68], [W * 0.19, H - 95], [W * 0.26, H - 128],
-    [W * 0.32, H - 156], [W * 0.22, H - 55], [W * 0.35, H - 76],
-    [W * 0.94, H - 28], [W * 0.87, H - 68], [W * 0.79, H - 102], [W * 0.71, H - 138],
-    [W * 0.66, H - 165], [W * 0.76, H - 52], [W * 0.60, H - 84]
-  ];
-
-  for (const [bx, by] of clusterPoints) {
-    drawBlossom(
-      bx + (rand() - 0.5) * 14,
-      by + (rand() - 0.5) * 14,
-      0.75 + rand() * 0.55,
-      rand() * Math.PI * 2
-    );
-  }
-
-  for (let i = 0; i < 26; i++) {
-    const px = rand() * W;
-    const py = rand() * H;
-    ctx.save();
-    ctx.translate(px, py);
-    ctx.rotate(rand() * Math.PI);
-    ctx.fillStyle = `rgba(245, 215, 242, ${0.22 + rand() * 0.35})`;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 7, 3.8, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  ctx.restore();
-}
-
+// ---------------------------------------------------------------------
+// صورة التايمر (سماء ليلية + ساعة كبيرة + شريط تقدم + قبعة تخرج)
+// ---------------------------------------------------------------------
 async function createTimerImage({
   theme,
   remainingMs,
@@ -584,151 +404,118 @@ async function createTimerImage({
   const H = 560;
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext('2d');
-  const rand = seeded(42);
+  const rand = seeded(7);
 
   ctx.save();
   roundedRect(ctx, 0, 0, W, H, 36);
   ctx.clip();
 
-  const bg = ctx.createLinearGradient(0, 0, W * 0.25, H);
+  // الخلفية
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
   bg.addColorStop(0, theme.bg[0]);
   bg.addColorStop(0.55, theme.bg[1]);
   bg.addColorStop(1, theme.bg[2]);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
-  if (theme.aurora) {
-    const wave1 = ctx.createRadialGradient(W * 0.28, H * 0.22, 20, W * 0.28, H * 0.22, 340);
-    wave1.addColorStop(0, theme.aurora[0]);
-    wave1.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = wave1;
-    ctx.fillRect(0, 0, W, H);
-
-    const wave2 = ctx.createRadialGradient(W * 0.72, H * 0.68, 25, W * 0.72, H * 0.68, 360);
-    wave2.addColorStop(0, theme.aurora[1]);
-    wave2.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = wave2;
-    ctx.fillRect(0, 0, W, H);
-  }
-
+  // نجوم
   if (theme.stars) {
-    for (let i = 0; i < 95; i++) {
+    for (let i = 0; i < 80; i++) {
       const x = rand() * W;
-      const y = rand() * H * 0.85;
-      const r = rand() * 1.9 + 0.4;
+      const y = rand() * H * 0.75;
+      const r = rand() * 1.8 + 0.4;
 
-      ctx.fillStyle = `rgba(255,255,255,${0.2 + rand() * 0.65})`;
+      ctx.fillStyle = `rgba(255,255,255,${0.25 + rand() * 0.65})`;
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
+  // هلال
   if (theme.moon) {
     const moon = createCanvas(180, 180);
     const m = moon.getContext('2d');
 
-    m.fillStyle = '#f8f5ff';
+    m.fillStyle = '#f6f2ff';
     m.beginPath();
-    m.arc(90, 90, 48, 0, Math.PI * 2);
+    m.arc(90, 90, 52, 0, Math.PI * 2);
     m.fill();
 
     m.globalCompositeOperation = 'destination-out';
     m.beginPath();
-    m.arc(110, 76, 43, 0, Math.PI * 2);
+    m.arc(112, 76, 46, 0, Math.PI * 2);
     m.fill();
 
     ctx.save();
-    ctx.shadowColor = 'rgba(220, 210, 255, 0.75)';
-    ctx.shadowBlur = 28;
-    ctx.drawImage(moon, 675, 22);
+    ctx.shadowColor = 'rgba(210,200,255,0.8)';
+    ctx.shadowBlur = 35;
+    ctx.drawImage(moon, 690, 25);
     ctx.restore();
   }
 
-  if (theme.sakuraBranches) {
-    drawSakuraBranches(ctx, W, H, rand);
-  } else if (theme.particles) {
-    for (let i = 0; i < 28; i++) {
-      const x = rand() * W;
-      const y = rand() * H;
-      ctx.fillStyle = `rgba(${theme.particles},${0.1 + rand() * 0.25})`;
+  // بتلات زهور (للشكل الليلي)
+  if (theme.petals) {
+    for (let i = 0; i < 34; i++) {
+      const topRight = i % 2 === 0;
+      const x = topRight ? W - rand() * 260 : rand() * 230;
+      const y = topRight ? rand() * 170 : H - rand() * 170;
+
+      ctx.fillStyle = `rgba(${theme.petals},${0.12 + rand() * 0.3})`;
       ctx.beginPath();
-      ctx.arc(x, y, 2 + rand() * 4, 0, Math.PI * 2);
+      ctx.ellipse(
+        x,
+        y,
+        10 + rand() * 12,
+        5 + rand() * 7,
+        rand() * Math.PI,
+        0,
+        Math.PI * 2
+      );
       ctx.fill();
     }
   }
 
-  const glow = ctx.createRadialGradient(W / 2, 275, 25, W / 2, 275, 320);
+  // توهج خلف الوقت
+  const glow = ctx.createRadialGradient(W / 2, 300, 20, W / 2, 300, 340);
   glow.addColorStop(0, theme.glow);
   glow.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
 
-  if (!idle) {
-    const phaseLabel = paused
+  // اسم المرحلة
+  const label = idle
+    ? 'READY'
+    : paused
       ? 'PAUSED'
       : phase === 'break'
         ? 'BREAK'
         : 'FOCUS';
 
-    ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(255,255,255,0.68)';
-    ctx.font = 'bold 24px sans-serif';
-    ctx.fillText(phaseLabel, W / 2, 165);
-  }
-
-  ctx.save();
   ctx.textAlign = 'center';
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
-  ctx.shadowBlur = 22;
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 148px sans-serif';
-  ctx.fillText(formatClock(remainingMs), W / 2, 315);
-  ctx.restore();
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  ctx.font = 'bold 30px sans-serif';
+  ctx.fillText(label, W / 2, 185);
 
-  const cx = W / 2;
-  const cy = 415;
-
+  // الوقت
   ctx.save();
-  ctx.fillStyle = 'rgba(226, 224, 242, 0.72)';
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - 26);
-  ctx.lineTo(cx + 56, cy - 5);
-  ctx.lineTo(cx, cy + 16);
-  ctx.lineTo(cx - 56, cy - 5);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(cx - 32, cy + 7);
-  ctx.lineTo(cx - 32, cy + 25);
-  ctx.quadraticCurveTo(cx, cy + 45, cx + 32, cy + 25);
-  ctx.lineTo(cx + 32, cy + 7);
-  ctx.quadraticCurveTo(cx, cy + 27, cx - 32, cy + 7);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.strokeStyle = 'rgba(226, 224, 242, 0.72)';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(cx + 49, cy - 3);
-  ctx.lineTo(cx + 49, cy + 24);
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.arc(cx + 49, cy + 27, 4, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.shadowColor = 'rgba(0,0,0,0.35)';
+  ctx.shadowBlur = 18;
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '150px sans-serif';
+  ctx.fillText(formatClock(remainingMs), W / 2, 330);
   ctx.restore();
 
+  // شريط التقدم
   const progress = idle
     ? 0
     : Math.max(0, Math.min(1, 1 - remainingMs / Math.max(1, totalMs)));
 
-  const barW = 280;
+  const barW = 460;
   const barX = (W - barW) / 2;
 
-  ctx.fillStyle = 'rgba(255,255,255,0.16)';
-  roundedRect(ctx, barX, 476, barW, 6, 3);
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  roundedRect(ctx, barX, 375, barW, 8, 4);
   ctx.fill();
 
   if (progress > 0) {
@@ -737,18 +524,54 @@ async function createTimerImage({
     fill.addColorStop(1, theme.accent[1]);
 
     ctx.fillStyle = fill;
-    roundedRect(ctx, barX, 476, Math.max(6, barW * progress), 6, 3);
+    roundedRect(ctx, barX, 375, Math.max(8, barW * progress), 8, 4);
     ctx.fill();
   }
+
+  // قبعة التخرج
+  const cx = W / 2;
+  const cy = 465;
+
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - 26);
+  ctx.lineTo(cx + 52, cy - 6);
+  ctx.lineTo(cx, cy + 14);
+  ctx.lineTo(cx - 52, cy - 6);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(cx - 30, cy + 6);
+  ctx.lineTo(cx - 30, cy + 24);
+  ctx.quadraticCurveTo(cx, cy + 44, cx + 30, cy + 24);
+  ctx.lineTo(cx + 30, cy + 6);
+  ctx.quadraticCurveTo(cx, cy + 26, cx - 30, cy + 6);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(cx + 46, cy - 4);
+  ctx.lineTo(cx + 46, cy + 22);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx + 46, cy + 25, 4, 0, Math.PI * 2);
+  ctx.fill();
 
   ctx.restore();
 
   return canvas.encode('png');
 }
 
+// ---------------------------------------------------------------------
+// لوحة التايمر
+// ---------------------------------------------------------------------
 async function buildTimerPanel(room) {
   const timer = room.timer;
-  const theme = THEMES[room.style] ?? THEMES.sakura_night;
+  const theme = THEMES[room.style] ?? THEMES.night;
   const phase = timer?.phase ?? 'focus';
 
   const totalMs = timer
@@ -780,9 +603,9 @@ async function buildTimerPanel(room) {
   if (timer) {
     const participantCount = Object.keys(timer.participants ?? {}).length;
     const minutes = Math.round(totalMs / 60_000);
-    const phaseName = phase === 'break' ? '☕ وقت الراحة' : '📖 وقت التركيز';
+    const phaseName
 
-    const statusLine = timer.paused
+  const statusLine = timer.paused
       ? '⏸️ متوقف مؤقتًا'
       : `ينتهي <t:${Math.floor(timer.endsAt / 1000)}:R>`;
 
@@ -794,7 +617,7 @@ async function buildTimerPanel(room) {
     );
   } else {
     embed.setDescription(
-      'اختار مدة التركيز ومدة الراحة وشكل الخلفية، وبعدها ابدأ الجلسة.\n' +
+      'اختار مدة التركيز ومدة الراحة وشكل التايمر، وبعدها ابدأ الجلسة.\n' +
       'أي عضو يقدر ينضم للجلسة ويُحسب له الوقت من لحظة انضمامه.'
     );
 
@@ -810,7 +633,7 @@ async function buildTimerPanel(room) {
         inline: true
       },
       {
-        name: 'الخلفية',
+        name: 'الشكل',
         value: `${theme.emoji} ${theme.label}`,
         inline: true
       }
@@ -848,7 +671,7 @@ async function buildTimerPanel(room) {
       new ActionRowBuilder().addComponents(
         new StringSelectMenuBuilder()
           .setCustomId('study:style')
-          .setPlaceholder('اختار شكل الخلفية (10 خلفيات)')
+          .setPlaceholder('اختار شكل التايمر')
           .addOptions(
             Object.entries(THEMES).map(([key, t]) => ({
               label: t.label,
@@ -895,6 +718,8 @@ async function buildTimerPanel(room) {
     attachments: []
   };
 }
+
+// بيبعت لوحة تايمر جديدة في آخر الشات (ويمسح القديمة لو موجودة)
 async function showTimerPanel(message) {
   const settings = await getGuild(message.guild.id);
   const room = getStudyRoom(settings, message.channelId);
@@ -923,6 +748,9 @@ function timerKey(guildId, channelId) {
   return `${guildId}:${channelId}`;
 }
 
+// ---------------------------------------------------------------------
+// تحديث صورة التايمر كل فترة
+// ---------------------------------------------------------------------
 function stopRefresh(key) {
   const interval = refreshers.get(key);
 
@@ -951,467 +779,674 @@ function startRefresh(client, guildId, channelId) {
         .fetch(channelId)
         .catch(() => null);
 
-      if (!channel?.isTextBased()) return;
+      const panel = channel
+        ? await channel.messages.fetch(room.panelMessageId).catch(() => null)
+        : null;
 
-      const panel = await channel.messages
-        .fetch(room.panelMessageId)
-        .catch(() => null);
-
-      if (!panel) return;
-
-      const payload = await buildTimerPanel(room);
-      await panel.edit(payload);
+      if (panel) await panel.edit(await buildTimerPanel(room));
     } catch (err) {
-      console.error('Timer refresh error:', err);
+      console.error('[level-bot] refresh error:', err);
     }
   }, TIMER_REFRESH_MS);
 
-  if (interval.unref) interval.unref();
   refreshers.set(key, interval);
 }
 
-function awardParticipantTime(settings, timer, now = Date.now()) {
-  if (!timer?.participants) return;
-
-  const effectiveNow = timer.paused
-    ? (timer.pausedAt ?? now)
-    : Math.min(now, timer.endsAt ?? now);
-
-  for (const [userId, session] of Object.entries(timer.participants)) {
-    const joinedAt = session.activeSince ?? session.joinedAt ?? effectiveNow;
-    const deltaMs = Math.max(0, effectiveNow - joinedAt);
-
-    if (deltaMs > 0 && timer.phase === 'focus') {
-      const member = getMember(settings, userId);
-      member.studyMs += deltaMs;
-
-      const earnedXp = Math.floor(deltaMs / 60_000);
-      if (earnedXp > 0) {
-        member.xp += earnedXp;
-      }
-    }
-
-    session.activeSince = timer.paused ? null : effectiveNow;
-  }
-}
-
-function finalizeStudySession(settings, timer, now = Date.now()) {
-  if (!timer?.participants) return;
-
-  awardParticipantTime(settings, timer, now);
-
-  for (const [userId, session] of Object.entries(timer.participants)) {
-    if (session.countedSession) continue;
-    const joinedDuration = (session.accumulatedMs ?? 0) +
-      (session.activeSince ? Math.max(0, now - session.activeSince) : 0);
-
-    if (joinedDuration >= 60_000) {
-      const member = getMember(settings, userId);
-      member.studySessions += 1;
-      session.countedSession = true;
-    }
-  }
-}
-
-async function scheduleTimerEnd(client, guildId, channelId, delayMs) {
+function scheduleRoomTimer(
+  client,
+  guildId,
+  channelId,
+  startedAt,
+  endsAt,
+  phase
+) {
   const key = timerKey(guildId, channelId);
-  const existing = runningTimers.get(key);
-  if (existing) clearTimeout(existing);
+  const oldTimer = runningTimers.get(key);
 
-  const timeout = setTimeout(async () => {
+  if (oldTimer) clearTimeout(oldTimer);
+
+  const delay = Math.max(0, endsAt - Date.now());
+
+  const timeout = setTimeout(() => {
+    if (runningTimers.get(key) !== timeout) return;
+
     runningTimers.delete(key);
 
-    try {
-      const settings = await getGuild(guildId);
-      const room = getStudyRoom(settings, channelId);
-      const timer = room.timer;
-      if (!timer || timer.paused) return;
+    handleTimerEnd(
+      client,
+      guildId,
+      channelId,
+      startedAt,
+      phase
+    ).catch((err) => {
+      console.error('[level-bot] timer error:', err);
+    });
+  }, delay);
 
-      const now = Date.now();
-      if (now < timer.endsAt) {
-        await scheduleTimerEnd(client, guildId, channelId, timer.endsAt - now);
-        return;
-      }
-
-      if (timer.phase === 'focus') {
-        awardParticipantTime(settings, timer, timer.endsAt);
-
-        const breakMs = Math.max(1, timer.breakMinutes) * 60_000;
-        timer.phase = 'break';
-        timer.endsAt = timer.endsAt + breakMs;
-        timer.remainingMs = breakMs;
-
-        for (const session of Object.values(timer.participants ?? {})) {
-          session.activeSince = timer.endsAt - breakMs;
-        }
-
-        touch();
-        await flush();
-
-        const channel = await client.channels.fetch(channelId).catch(() => null);
-        if (channel?.isTextBased() && room.panelMessageId) {
-          const panel = await channel.messages
-            .fetch(room.panelMessageId)
-            .catch(() => null);
-          if (panel) await panel.edit(await buildTimerPanel(room));
-          await channel.send('☕ انتهى وقت التركيز! بدأ الآن **وقت الراحة**.');
-        }
-
-        await scheduleTimerEnd(client, guildId, channelId, breakMs);
-      } else {
-        finalizeStudySession(settings, timer, timer.endsAt);
-        room.timer = null;
-        stopRefresh(key);
-
-        touch();
-        await flush();
-
-        const channel = await client.channels.fetch(channelId).catch(() => null);
-        if (channel?.isTextBased() && room.panelMessageId) {
-          const panel = await channel.messages
-            .fetch(room.panelMessageId)
-            .catch(() => null);
-          if (panel) await panel.edit(await buildTimerPanel(room));
-          await channel.send('🎉 اكتملت الجلسة! تم حفظ وقت المذاكرة والإحصائيات.');
-        }
-      }
-    } catch (err) {
-      console.error('Timer completion error:', err);
-    }
-  }, Math.max(0, delayMs));
-
-  if (timeout.unref) timeout.unref();
   runningTimers.set(key, timeout);
 }
 
-export async function restoreTimers(client) {
-  void client;
+function creditCurrentPhase(timer, endTime) {
+  timer.creditedMs ??= {};
+
+  const safeEnd = Math.min(endTime, timer.endsAt);
+
+  for (const [userId, joinedAt] of Object.entries(
+    timer.participants ?? {}
+  )) {
+    const earnedMs = Math.max(0, safeEnd - joinedAt);
+
+    timer.creditedMs[userId] =
+      (timer.creditedMs[userId] ?? 0) + earnedMs;
+  }
 }
 
-export async function handleMessage(message) {
+async function finishRoomTimer(
+  client,
+  guildId,
+  channelId,
+  expectedStartedAt,
+  reason
+) {
+  const settings = await getGuild(guildId);
+  const room = getStudyRoom(settings, channelId);
+  const timer = room.timer;
+
+  if (!timer || timer.startedAt !== expectedStartedAt) return;
+
+  const key = timerKey(guildId, channelId);
+  const timeout = runningTimers.get(key);
+
+  if (timeout) clearTimeout(timeout);
+  runningTimers.delete(key);
+  stopRefresh(key);
+
+  // لو كان متوقف مؤقتًا، الوقت اتحسب بالفعل وقت الإيقاف
+  if (!timer.paused) {
+    const endTime = reason === 'finished'
+      ? timer.endsAt
+      : Math.min(Date.now(), timer.endsAt);
+
+    creditCurrentPhase(timer, endTime);
+  }
+
+  for (const [userId, earnedMs] of Object.entries(
+    timer.creditedMs ?? {}
+  )) {
+    if (earnedMs <= 0) continue;
+
+    const member = getMember(settings, userId);
+
+    member.studyMs = (member.studyMs ?? 0) + earnedMs;
+
+    if (earnedMs >= 60_000) {
+      member.studySessions = (member.studySessions ?? 0) + 1;
+    }
+  }
+
+  room.timer = null;
+
+  touch();
+  await flush();
+
+  const channel = await client.channels
+    .fetch(channelId)
+    .catch(() => null);
+
+  if (!channel) return;
+
+  const panel = room.panelMessageId
+    ? await channel.messages
+        .fetch(room.panelMessageId)
+        .catch(() => null)
+    : null;
+
+  if (panel) {
+    await panel.edit(await buildTimerPanel(room)).catch(() => {});
+  }
+
+  if (reason === 'finished') {
+    await channel.send(
+      '✅ انتهت الجلسة! تم حفظ وقت المذاكرة للمشاركين.'
+    ).catch(() => {});
+  } else {
+    await channel.send(
+      '⏹️ تم إنهاء الجلسة وحفظ وقت المشاركين.'
+    ).catch(() => {});
+  }
+}
+async function handleTimerEnd(
+  client,
+  guildId,
+  channelId,
+  expectedStartedAt,
+  expectedPhase
+) {
+  const settings = await getGuild(guildId);
+  const room = getStudyRoom(settings, channelId);
+  const timer = room.timer;
+
+  if (
+    !timer ||
+    timer.paused ||
+    timer.startedAt !== expectedStartedAt ||
+    timer.phase !== expectedPhase
+  ) {
+    return;
+  }
+
+  if (expectedPhase === 'focus') {
+    creditCurrentPhase(timer, timer.endsAt);
+
+    const breakStartedAt = timer.endsAt;
+
+    timer.phase = 'break';
+    timer.participants = {};
+
+    for (const userId of Object.keys(timer.creditedMs ?? {})) {
+      timer.participants[userId] = breakStartedAt;
+    }
+
+    timer.endsAt = breakStartedAt + timer.breakMinutes * 60_000;
+
+    touch();
+    await flush();
+
+    const channel = await client.channels
+      .fetch(channelId)
+      .catch(() => null);
+
+    if (channel) {
+      const panel = room.panelMessageId
+        ? await channel.messages
+            .fetch(room.panelMessageId)
+            .catch(() => null)
+        : null;
+
+      if (panel) {
+        await panel.edit(await buildTimerPanel(room)).catch(() => {});
+      }
+
+      await channel.send(
+        `☕ انتهى وقت التركيز! بدأت الراحة لمدة **${timer.breakMinutes} دقيقة**.`
+      ).catch(() => {});
+    }
+
+    scheduleRoomTimer(
+      client,
+      guildId,
+      channelId,
+      expectedStartedAt,
+      timer.endsAt,
+      'break'
+    );
+
+    return;
+  }
+
+  if (expectedPhase === 'break') {
+    await finishRoomTimer(
+      client,
+      guildId,
+      channelId,
+      expectedStartedAt,
+      'finished'
+    );
+  }
+}
+
+export async function resumeTimers(client) {
+  for (const guild of client.guilds.cache.values()) {
+    const settings = await getGuild(guild.id);
+
+    settings.studyRooms ??= {};
+
+    for (const [channelId, room] of Object.entries(
+      settings.studyRooms
+    )) {
+      if (!room.timer) continue;
+
+      const timer = room.timer;
+
+      timer.phase ??= 'focus';
+      timer.participants ??= {};
+      timer.creditedMs ??= {};
+      timer.id ??= randomBytes(12).toString('hex');
+
+      // متوقف مؤقتًا: مفيش مؤقت يتشغل لحد ما حد يضغط استئناف
+      if (timer.paused) continue;
+
+      if (timer.endsAt <= Date.now()) {
+        await handleTimerEnd(
+          client,
+          guild.id,
+          channelId,
+          timer.startedAt,
+          timer.phase
+        );
+      } else {
+        scheduleRoomTimer(
+          client,
+          guild.id,
+          channelId,
+          timer.startedAt,
+          timer.endsAt,
+          timer.phase
+        );
+
+        startRefresh(client, guild.id, channelId);
+      }
+    }
+  }
+}
+
+export async function onMessage(message) {
   if (!message.guild || message.author.bot) return;
 
   const content = message.content.trim();
-  if (content === '!study' || content === '/study') {
+  const settings = await getGuild(message.guild.id);
+
+  // بروف  →  بروفايلك   |   بروف @فلان  →  بروفايل عضو تاني
+  if (content === 'بروف' || (content.startsWith('بروف ') && message.mentions.users.size > 0)) {
+    const mentioned = content === 'بروف' ? null : message.mentions.users.first();
+    const targetUser = mentioned ?? message.author;
+    const targetMember = mentioned
+      ? message.mentions.members?.get(mentioned.id) ?? null
+      : message.member;
+
+    const payload = await buildProfile(settings, targetUser, targetMember);
+
+    await message.reply(payload);
+    return;
+  }
+
+  if (content === 'تايمر') {
     await showTimerPanel(message);
     return;
   }
 
-  const settings = await getGuild(message.guild.id);
-  const ignoredChannels = new Set(settings.ignoredChannels ?? []);
-  if (ignoredChannels.has(message.channelId)) return;
+  settings.ignored ??= [];
+
+  if (settings.ignored.includes(message.channelId)) return;
 
   const member = getMember(settings, message.author.id);
-  member.messages += 1;
-
   const now = Date.now();
+
+  member.messages++;
+
   if (now - member.last < COOLDOWN_MS) {
     touch();
-    await flush();
     return;
   }
 
-  const beforeLevel = levelOf(member.xp).level;
-  const gainedXp = 15 + Math.floor(Math.random() * 11);
+  const before = levelOf(member.xp).level;
+
+  member.xp += 15 + Math.floor(Math.random() * 11);
   member.last = now;
-  member.xp += gainedXp;
 
-  const afterLevel = levelOf(member.xp).level;
   touch();
-  await flush();
 
-  if (afterLevel > beforeLevel && settings.announceChannelId) {
-    const announceChannel = await message.guild.channels
-      .fetch(settings.announceChannelId)
-      .catch(() => null);
+  const after = levelOf(member.xp).level;
 
-    if (announceChannel?.isTextBased()) {
-      await announceChannel.send(
-        `🎊 مبروك <@${message.author.id}>! وصلت إلى **Level ${afterLevel}**.`
-      );
-    }
+  if (after > before) {
+    const channel =
+      (settings.channelId &&
+        message.guild.channels.cache.get(settings.channelId)) ||
+      message.channel;
+
+    await channel.send({
+      content: `<@${message.author.id}> reached level **${after}**.`
+    }).catch(() => {});
   }
 }
 
+function canControlTimer(interaction, timer) {
+  return (
+    timer.startedBy === interaction.user.id ||
+    Boolean(
+      interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)
+    )
+  );
+}
+
 export async function handleInteraction(interaction) {
-  if (interaction.isChatInputCommand()) {
-    const settings = await getGuild(interaction.guildId);
+  if (!interaction.guildId || !interaction.channelId) return;
 
-    if (interaction.commandName === 'rank') {
-      const targetUser = interaction.options.getUser('user') ?? interaction.user;
-      const guildMember = await interaction.guild.members
-        .fetch(targetUser.id)
-        .catch(() => null);
+  const customId = interaction.customId;
 
-      await interaction.deferReply();
-      const payload = await buildProfile(settings, targetUser, guildMember);
-      await interaction.editReply(payload);
-      return;
-    }
+  if (!customId || !customId.startsWith('study:')) return;
 
-    if (interaction.commandName === 'leaderboard') {
-      const sorted = Object.entries(settings.members ?? {})
-        .sort((a, b) => (b[1].xp ?? 0) - (a[1].xp ?? 0))
-        .slice(0, 10);
+  const settings = await getGuild(interaction.guildId);
+  const room = getStudyRoom(settings, interaction.channelId);
 
-      const lines = sorted.length
-        ? await Promise.all(
-            sorted.map(async ([userId, data], index) => {
-              const member = await interaction.guild.members
-                .fetch(userId)
-                .catch(() => null);
-              const name = member?.displayName ?? `<@${userId}>`;
-              const { level } = levelOf(data.xp ?? 0);
-              return `**${index + 1}.** ${name} — Level **${level}** (${data.xp ?? 0} XP)`;
-            })
-          )
-        : ['لا توجد بيانات بعد.'];
+  // تغيير الشكل
+  if (customId === 'study:style') {
+    const value = interaction.values[0];
 
-      const embed = new EmbedBuilder()
-        .setColor(0x6f7cd8)
-        .setTitle('🏆 Leaderboard')
-        .setDescription(lines.join('\n'));
-
-      await interaction.reply({ embeds: [embed] });
-      return;
-    }
-
-    if (interaction.commandName === 'levels') {
-      const sub = interaction.options.getSubcommand();
-      settings.ignoredChannels ??= [];
-
-      if (sub === 'channel') {
-        const channel = interaction.options.getChannel('channel');
-        settings.announceChannelId = channel ? channel.id : null;
-        touch();
-        await flush();
-
-        await interaction.reply({
-          content: channel
-            ? `✅ تم تحديد <#${channel.id}> كقناة إعلان المستويات.`
-            : '✅ تم إلغاء قناة إعلان المستويات.',
-          ephemeral: true
-        });
-        return;
-      }
-
-      if (sub === 'ignore') {
-        const channel = interaction.options.getChannel('channel', true);
-        if (!settings.ignoredChannels.includes(channel.id)) {
-          settings.ignoredChannels.push(channel.id);
-          touch();
-          await flush();
-        }
-        await interaction.reply({
-          content: `🚫 تم تجاهل <#${channel.id}> من احتساب الخبرة.`,
-          ephemeral: true
-        });
-        return;
-      }
-
-      if (sub === 'unignore') {
-        const channel = interaction.options.getChannel('channel', true);
-        settings.ignoredChannels = settings.ignoredChannels.filter(
-          (id) => id !== channel.id
-        );
-        touch();
-        await flush();
-
-        await interaction.reply({
-          content: `✅ تم إعادة تفعيل الخبرة في <#${channel.id}>.`,
-          ephemeral: true
-        });
-        return;
-      }
-
-      if (sub === 'reset') {
-        const user = interaction.options.getUser('user', true);
-        settings.members ??= {};
-        settings.members[user.id] = {
-          xp: 0,
-          last: 0,
-          messages: 0,
-          studyMs: 0,
-          studySessions: 0
-        };
-        touch();
-        await flush();
-
-        await interaction.reply({
-          content: `🔄 تم تصفير بيانات <@${user.id}>.`,
-          ephemeral: true
-        });
-      }
-    }
-    return;
-  }
-
-  if (interaction.isStringSelectMenu()) {
-    const settings = await getGuild(interaction.guildId);
-    const room = getStudyRoom(settings, interaction.channelId);
-
-    if (room.timer) {
+    if (!THEMES[value]) {
       await interaction.reply({
-        content: '⚠️ لا يمكن تغيير الإعدادات أثناء تشغيل الجلسة.',
+        content: 'الشكل المختار غير صحيح.',
         ephemeral: true
       });
       return;
     }
 
-    const selected = interaction.values[0];
-    if (interaction.customId === 'study:focus') {
-      room.focusMinutes = Number(selected);
-    } else if (interaction.customId === 'study:break') {
-      room.breakMinutes = Number(selected);
-    } else if (interaction.customId === 'study:style' && THEMES[selected]) {
-      room.style = selected;
-    }
+    room.style = value;
 
     touch();
     await flush();
+
     await interaction.update(await buildTimerPanel(room));
     return;
   }
 
-  if (interaction.isButton()) {
-    const settings = await getGuild(interaction.guildId);
-    const room = getStudyRoom(settings, interaction.channelId);
-    const key = timerKey(interaction.guildId, interaction.channelId);
-    const now = Date.now();
-
-    if (interaction.customId === 'study:start') {
-      if (room.timer) {
-        await interaction.reply({
-          content: '⚠️ توجد جلسة نشطة بالفعل في هذه القناة.',
-          ephemeral: true
-        });
-        return;
-      }
-
-      const focusMs = room.focusMinutes * 60_000;
-      room.timer = {
-        id: randomBytes(3).toString('hex'),
-        phase: 'focus',
-        focusMinutes: room.focusMinutes,
-        breakMinutes: room.breakMinutes,
-        startedAt: now,
-        endsAt: now + focusMs,
-        remainingMs: focusMs,
-        paused: false,
-        pausedAt: null,
-        participants: {
-          [interaction.user.id]: {
-            joinedAt: now,
-            activeSince: now,
-            accumulatedMs: 0,
-            countedSession: false
-          }
-        }
-      };
-
-      touch();
-      await flush();
-
-      await interaction.update(await buildTimerPanel(room));
-      startRefresh(interaction.client, interaction.guildId, interaction.channelId);
-      await scheduleTimerEnd(
-        interaction.client,
-        interaction.guildId,
-        interaction.channelId,
-        focusMs
-      );
-      return;
-    }
-
-    if (!room.timer) {
+  if (
+    customId === 'study:focus' ||
+    customId === 'study:break'
+  ) {
+    if (room.timer) {
       await interaction.reply({
-        content: '⚠️ لا توجد جلسة نشطة حاليًا.',
+        content: 'مينفعش تغير الإعدادات أثناء تشغيل التايمر.',
         ephemeral: true
       });
       return;
     }
 
-    if (interaction.customId === 'study:join') {
-      room.timer.participants ??= {};
-      const existing = room.timer.participants[interaction.user.id];
+    const value = Number(interaction.values[0]);
+    const allowedValues = customId === 'study:focus'
+      ? FOCUS_OPTIONS
+      : BREAK_OPTIONS;
 
-      if (!existing) {
-        room.timer.participants[interaction.user.id] = {
-          joinedAt: now,
-          activeSince: room.timer.paused ? null : now,
-          accumulatedMs: 0,
-          countedSession: false
-        };
-        touch();
-        await flush();
-
-        await interaction.update(await buildTimerPanel(room));
-        await interaction.followUp({
-          content: '✅ انضممت إلى جلسة المذاكرة.',
-          ephemeral: true
-        });
-      } else {
-        await interaction.reply({
-          content: 'ℹ️ أنت منضم بالفعل إلى هذه الجلسة.',
-          ephemeral: true
-        });
-      }
+    if (!allowedValues.includes(value)) {
+      await interaction.reply({
+        content: 'المدة المختارة غير صحيحة.',
+        ephemeral: true
+      });
       return;
     }
 
-    if (interaction.customId === 'study:pause') {
-      if (!room.timer.paused) {
-        awardParticipantTime(settings, room.timer, now);
-        room.timer.paused = true;
-        room.timer.pausedAt = now;
-        room.timer.remainingMs = Math.max(0, room.timer.endsAt - now);
+    if (customId === 'study:focus') {
+      room.focusMinutes = value;
+    } else {
+      room.breakMinutes = value;
+    }
 
-        const timeout = runningTimers.get(key);
-        if (timeout) clearTimeout(timeout);
-        runningTimers.delete(key);
-        stopRefresh(key);
-      } else {
-        const remaining = Math.max(1000, room.timer.remainingMs ?? 1000);
-        room.timer.paused = false;
-        room.timer.pausedAt = null;
-        room.timer.endsAt = now + remaining;
+    touch();
+    await flush();
 
-        for (const session of Object.values(room.timer.participants ?? {})) {
-          session.activeSince = now;
+    await interaction.update(await buildTimerPanel(room));
+    return;
+  }
+
+  if (customId === 'study:start') {
+    if (room.timer) {
+      await interaction.reply({
+        content: 'فيه تايمر شغال بالفعل في الروم.',
+        ephemeral: true
+      });
+      return;
+    }
+
+    const now = Date.now();
+
+    room.timer = {
+      id: randomBytes(12).toString('hex'),
+      startedAt: now,
+      endsAt: now + room.focusMinutes * 60_000,
+      focusMinutes: room.focusMinutes,
+      breakMinutes: room.breakMinutes,
+      startedBy: interaction.user.id,
+      phase: 'focus',
+      paused: false,
+      participants: {
+        [interaction.user.id]: now
+      },
+      creditedMs: {}
+    };
+
+    touch();
+    await flush();
+
+    scheduleRoomTimer(
+      interaction.client,
+      interaction.guildId,
+      interaction.channelId,
+      now,
+      room.timer.endsAt,
+      'focus'
+    );
+
+    startRefresh(
+      interaction.client,
+      interaction.guildId,
+      interaction.channelId
+    );
+
+    await interaction.update(await buildTimerPanel(room));
+
+    await interaction.followUp({
+      content:
+        '✅ بدأت الجلسة بنجاح.\n' +
+        `🆔 معرّف التايمر (Timer ID): \`${room.timer.id}\`\n` +
+        'الوقت بيتحسب حسب وقت المذاكرة الفعلي، والجلسة محفوظة تلقائيًا.',
+      ephemeral: true
+    }).catch(() => {});
+
+    return;
+  }
+
+  if (customId === 'study:join') {
+    if (!room.timer) {
+      await interaction.reply({
+        content: 'مفيش تايمر شغال حاليًا.',
+        ephemeral: true
+      });
+      return;
+    }
+
+    room.timer.participants ??= {};
+
+    if (
+      Object.prototype.hasOwnProperty.call(
+        room.timer.participants,
+        interaction.user.id
+      )
+    ) {
+      await interaction.reply({
+        content: 'أنت بالفعل منضم للجلسة.',
+        ephemeral: true
+      });
+      return;
+    }
+
+    room.timer.participants[interaction.user.id] = Date.now();
+
+    touch();
+    await flush();
+
+    await interaction.update(await buildTimerPanel(room));
+    return;
+  }
+
+  // إيقاف مؤقت / استئناف
+  if (customId === 'study:pause') {
+    const timer = room.timer;
+
+    if (!timer) {
+      await interaction.reply({
+        content: 'مفيش تايمر شغال حاليًا.',
+        ephemeral: true
+      });
+      return;
         }
-
-        startRefresh(
-          interaction.client,
-          interaction.guildId,
-          interaction.channelId
-        );
-        await scheduleTimerEnd(
-          interaction.client,
-          interaction.guildId,
-          interaction.channelId,
-          remaining
-        );
-      }
-
-      touch();
-      await flush();
-      await interaction.update(await buildTimerPanel(room));
+    
+if (!canControlTimer(interaction, timer)) {
+      await interaction.reply({
+        content: 'الإيقاف المؤقت متاح للشخص اللي بدأ التايمر أو للمشرفين فقط.',
+        ephemeral: true
+      });
       return;
     }
 
-    if (interaction.customId === 'study:stop') {
-      finalizeStudySession(settings, room.timer, now);
-      room.timer = null;
+    const key = timerKey(interaction.guildId, interaction.channelId);
+    const now = Date.now();
+
+    if (!timer.paused) {
+      creditCurrentPhase(timer, now);
+
+      timer.remainingMs = Math.max(0, timer.endsAt - now);
+      timer.paused = true;
 
       const timeout = runningTimers.get(key);
+
       if (timeout) clearTimeout(timeout);
       runningTimers.delete(key);
-      stopRefresh(key);
+    } else {
+      timer.paused = false;
+      timer.endsAt = now + (timer.remainingMs ?? 0);
+      delete timer.remainingMs;
 
-      touch();
-      await flush();
-      await interaction.update(await buildTimerPanel(room));
+      for (const userId of Object.keys(timer.participants ?? {})) {
+        timer.participants[userId] = now;
+      }
+
+      scheduleRoomTimer(
+        interaction.client,
+        interaction.guildId,
+        interaction.channelId,
+        timer.startedAt,
+        timer.endsAt,
+        timer.phase
+      );
     }
+
+    touch();
+    await flush();
+
+    await interaction.update(await buildTimerPanel(room));
+    return;
+  }
+
+  if (customId === 'study:stop') {
+    if (!room.timer) {
+      await interaction.reply({
+        content: 'مفيش تايمر شغال حاليًا.',
+        ephemeral: true
+      });
+      return;
+    }
+
+    if (!canControlTimer(interaction, room.timer)) {
+      await interaction.reply({
+        content: 'إنهاء التايمر متاح للشخص اللي بدأه أو للمشرفين فقط.',
+        ephemeral: true
+      });
+      return;
+    }
+
+    const startedAt = room.timer.startedAt;
+
+    await interaction.deferUpdate();
+
+    await finishRoomTimer(
+      interaction.client,
+      interaction.guildId,
+      interaction.channelId,
+      startedAt,
+      'stopped'
+    );
   }
 }
-export const handleCommand = handleInteraction;
+
+export async function handleCommand(interaction) {
+  const settings = await getGuild(interaction.guildId);
+
+  settings.ignored ??= [];
+
+  if (interaction.commandName === 'rank') {
+    const user = interaction.options.getUser('user') ?? interaction.user;
+    const guildMember = await interaction.guild.members
+      .fetch(user.id)
+      .catch(() => null);
+
+    await interaction.deferReply();
+
+    const payload = await buildProfile(settings, user, guildMember);
+
+    await interaction.editReply(payload);
+    return;
+  }
+
+  if (interaction.commandName === 'leaderboard') {
+    const top = Object.entries(settings.members ?? {})
+      .sort((a, b) => (b[1].xp ?? 0) - (a[1].xp ?? 0))
+      .slice(0, 10);
+
+    await interaction.reply({
+      embeds: [
+        new EmbedBuilder()
+          .setTitle(`Top members of ${interaction.guild.name}`)
+          .setColor(0xfee75c)
+          .setDescription(
+            top.length
+              ? top.map(([id, m], i) =>
+                  `**${i + 1}.** <@${id}>, level ${levelOf(m.xp).level} (${m.xp} XP)`
+                ).join('\n')
+              : 'Nobody has chatted yet.'
+          )
+      ]
+    });
+
+    return;
+  }
+
+  const sub = interaction.options.getSubcommand();
+
+  if (sub === 'channel') {
+    const channel = interaction.options.getChannel('channel');
+
+    settings.channelId = channel ? channel.id : null;
+
+    touch();
+    await flush();
+
+    await interaction.reply({
+      content: channel
+        ? `Level-ups are announced in <#${channel.id}>.`
+        : 'Level-ups are announced where the message was.',
+      ephemeral: true
+    });
+  } else if (sub === 'ignore' || sub === 'unignore') {
+    const channel = interaction.options.getChannel('channel');
+
+    settings.ignored = settings.ignored.filter(
+      (id) => id !== channel.id
+    );
+
+    if (sub === 'ignore') {
+      settings.ignored.push(channel.id);
+    }
+
+    touch();
+    await flush();
+
+    await interaction.reply({
+      content: sub === 'ignore'
+        ? `<#${channel.id}> gives no experience.`
+        : `<#${channel.id}> gives experience again.`,
+      ephemeral: true
+    });
+  } else if (sub === 'reset') {
+    const user = interaction.options.getUser('user');
+
+    delete settings.members[user.id];
+
+    touch();
+    await flush();
+
+    await interaction.reply({
+      content: `${user.username} starts over at level 0.`,
+      ephemeral: true
+    });
+  }
+}
