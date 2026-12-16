@@ -1,4 +1,3 @@
-
 import {
   ChannelType,
   EmbedBuilder,
@@ -18,8 +17,8 @@ export const commands = [
   new SlashCommandBuilder()
     .setName('rank')
     .setDescription('Your level, or someone else\'s')
-    .addUserOption((o) =>
-      o.setName('user').setDescription('Whose')
+    .addUserOption((option) =>
+      option.setName('user').setDescription('Whose profile')
     ),
 
   new SlashCommandBuilder()
@@ -30,55 +29,58 @@ export const commands = [
     .setName('levels')
     .setDescription('Level settings')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-    .addSubcommand((s) =>
-      s.setName('channel')
+    .addSubcommand((sub) =>
+      sub.setName('channel')
         .setDescription('Where level-ups are announced')
-        .addChannelOption((o) =>
-          o.setName('channel')
+        .addChannelOption((option) =>
+          option.setName('channel')
             .setDescription('Announcement channel')
             .addChannelTypes(ChannelType.GuildText)
         )
     )
-    .addSubcommand((s) =>
-      s.setName('ignore')
+    .addSubcommand((sub) =>
+      sub.setName('ignore')
         .setDescription('A channel that gives no experience')
-        .addChannelOption((o) =>
-          o.setName('channel')
+        .addChannelOption((option) =>
+          option.setName('channel')
             .setDescription('The channel')
             .addChannelTypes(ChannelType.GuildText)
             .setRequired(true)
         )
     )
-    .addSubcommand((s) =>
-      s.setName('unignore')
+    .addSubcommand((sub) =>
+      sub.setName('unignore')
         .setDescription('A channel gives experience again')
-        .addChannelOption((o) =>
-          o.setName('channel')
+        .addChannelOption((option) =>
+          option.setName('channel')
             .setDescription('The channel')
             .addChannelTypes(ChannelType.GuildText)
             .setRequired(true)
         )
     )
-    .addSubcommand((s) =>
-      s.setName('reset')
+    .addSubcommand((sub) =>
+      sub.setName('reset')
         .setDescription('Reset a member to zero')
-        .addUserOption((o) =>
-          o.setName('user')
+        .addUserOption((option) =>
+          option.setName('user')
             .setDescription('Whose')
             .setRequired(true)
         )
     )
-].map((c) => c.toJSON());
+].map((command) => command.toJSON());
 
 const COOLDOWN_MS = 60_000;
+const MIN_SESSION_MS = 60_000;
+const FOCUS_OPTIONS = [15, 25, 30, 45, 60, 90, 120];
+const BREAK_OPTIONS = [5, 10, 15, 20, 30];
 const runningTimers = new Map();
 
 export const xpForLevel = (level) =>
   5 * level * level + 50 * level + 100;
 
-export function levelOf(totalXp) {
+export function levelOf(totalXp = 0) {
   let level = 0;
-  let rest = totalXp;
+  let rest = Math.max(0, Number(totalXp) || 0);
 
   while (rest >= xpForLevel(level)) {
     rest -= xpForLevel(level);
@@ -103,9 +105,11 @@ function getMember(settings, userId) {
     studySessions: 0
   };
 
+  member.xp ??= 0;
+  member.last ??= 0;
+  member.messages ??= 0;
   member.studyMs ??= 0;
   member.studySessions ??= 0;
-  member.messages ??= 0;
 
   return member;
 }
@@ -113,16 +117,23 @@ function getMember(settings, userId) {
 function getStudyRoom(settings, channelId) {
   settings.studyRooms ??= {};
 
-  return settings.studyRooms[channelId] ??= {
+  const room = settings.studyRooms[channelId] ??= {
     focusMinutes: 25,
     breakMinutes: 5,
     panelMessageId: null,
     timer: null
   };
+
+  room.focusMinutes ??= 25;
+  room.breakMinutes ??= 5;
+  room.panelMessageId ??= null;
+  room.timer ??= null;
+
+  return room;
 }
 
 function formatStudyTime(ms = 0) {
-  const totalMinutes = Math.floor(ms / 60_000);
+  const totalMinutes = Math.floor(Math.max(0, ms) / 60_000);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
 
@@ -131,33 +142,37 @@ function formatStudyTime(ms = 0) {
   return `${hours} ساعة و${minutes} دقيقة`;
 }
 
-function roundedRect(ctx, x, y, w, h, r) {
+function roundedRect(ctx, x, y, width, height, radius) {
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
+  ctx.roundRect(x, y, width, height, radius);
   ctx.closePath();
 }
 
 async function createRankCard(user, member, level, rank, into, needed) {
-  const canvas = createCanvas(1000, 360);
+  const canvas = createCanvas(1100, 430);
   const ctx = canvas.getContext('2d');
 
-  const bg = ctx.createLinearGradient(0, 0, 1000, 360);
-  bg.addColorStop(0, '#101a38');
-  bg.addColorStop(0.5, '#25235a');
-  bg.addColorStop(1, '#10172d');
+  const background = ctx.createLinearGradient(0, 0, 1100, 430);
+  background.addColorStop(0, '#0b1224');
+  background.addColorStop(0.52, '#172554');
+  background.addColorStop(1, '#241044');
 
-  ctx.fillStyle = bg;
-  roundedRect(ctx, 0, 0, 1000, 360, 30);
+  ctx.fillStyle = background;
+  roundedRect(ctx, 0, 0, 1100, 430, 34);
   ctx.fill();
 
   ctx.strokeStyle = '#6478e8';
   ctx.lineWidth = 3;
-  roundedRect(ctx, 3, 3, 994, 354, 27);
+  roundedRect(ctx, 3, 3, 1094, 424, 31);
   ctx.stroke();
 
   ctx.fillStyle = '#aab8ff';
-  ctx.font = 'bold 24px sans-serif';
-  ctx.fillText('MEMBER PROFILE', 55, 55);
+  ctx.font = 'bold 25px sans-serif';
+  ctx.fillText('FOCUS AND PLAY  •  MEMBER PROFILE', 58, 58);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  roundedRect(ctx, 45, 85, 1010, 285, 26);
+  ctx.fill();
 
   try {
     const avatar = await loadImage(
@@ -166,141 +181,131 @@ async function createRankCard(user, member, level, rank, into, needed) {
 
     ctx.save();
     ctx.beginPath();
-    ctx.arc(145, 165, 78, 0, Math.PI * 2);
+    ctx.arc(160, 210, 88, 0, Math.PI * 2);
     ctx.closePath();
     ctx.clip();
-    ctx.drawImage(avatar, 67, 87, 156, 156);
+    ctx.drawImage(avatar, 72, 122, 176, 176);
     ctx.restore();
 
-    ctx.strokeStyle = '#8295ff';
-    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#8b9cff';
+    ctx.lineWidth = 7;
     ctx.beginPath();
-    ctx.arc(145, 165, 81, 0, Math.PI * 2);
+    ctx.arc(160, 210, 92, 0, Math.PI * 2);
     ctx.stroke();
   } catch {
     ctx.fillStyle = '#596baf';
     ctx.beginPath();
-    ctx.arc(145, 165, 78, 0, Math.PI * 2);
+    ctx.arc(160, 210, 88, 0, Math.PI * 2);
     ctx.fill();
   }
 
+  ctx.textAlign = 'left';
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 38px sans-serif';
-  ctx.fillText(user.username.slice(0, 22), 265, 145);
+  ctx.font = 'bold 42px sans-serif';
+  ctx.fillText(user.username.slice(0, 23), 300, 175);
 
   ctx.fillStyle = '#aab8ff';
-  ctx.font = 'bold 27px sans-serif';
-  ctx.fillText(`LEVEL ${level}`, 265, 195);
+  ctx.font = 'bold 28px sans-serif';
+  ctx.fillText(`LEVEL ${level}`, 302, 220);
 
   ctx.fillStyle = '#30396c';
-  roundedRect(ctx, 790, 85, 155, 105, 20);
+  roundedRect(ctx, 850, 125, 155, 112, 22);
   ctx.fill();
 
-  ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
-  ctx.font = 'bold 42px sans-serif';
-  ctx.fillText(`#${rank || '-'}`, 867, 135);
-
-  ctx.font = 'bold 20px sans-serif';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 45px sans-serif';
+  ctx.fillText(`#${rank || '-'}`, 927, 178);
   ctx.fillStyle = '#b7c4ff';
-  ctx.fillText('RANK', 867, 165);
+  ctx.font = 'bold 20px sans-serif';
+  ctx.fillText('RANK', 927, 211);
   ctx.textAlign = 'left';
 
   ctx.fillStyle = '#b7c4ff';
   ctx.font = 'bold 19px sans-serif';
-  ctx.fillText('TOTAL XP', 65, 270);
-  ctx.fillText('MESSAGES', 350, 270);
+  ctx.fillText('TOTAL XP', 305, 285);
+  ctx.fillText('MESSAGES', 520, 285);
+  ctx.fillText('STUDY TIME', 735, 285);
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 30px sans-serif';
-  ctx.fillText(String(member.xp ?? 0), 65, 310);
-  ctx.fillText(String(member.messages ?? 0), 350, 310);
+  ctx.font = 'bold 31px sans-serif';
+  ctx.fillText(String(member.xp ?? 0), 305, 326);
+  ctx.fillText(String(member.messages ?? 0), 520, 326);
+  ctx.font = 'bold 23px sans-serif';
+  ctx.fillText(formatStudyTime(member.studyMs), 735, 326);
 
-  const progress = Math.max(0, Math.min(1, into / needed));
+  const progress = Math.max(0, Math.min(1, into / Math.max(1, needed)));
 
   ctx.fillStyle = '#b7c4ff';
-  ctx.font = 'bold 18px sans-serif';
-  ctx.fillText('PROGRESS TO NEXT LEVEL', 650, 250);
+  ctx.font = 'bold 17px sans-serif';
+  ctx.fillText('PROGRESS TO NEXT LEVEL', 305, 365);
 
   ctx.fillStyle = '#303b69';
-  roundedRect(ctx, 650, 270, 285, 18, 9);
+  roundedRect(ctx, 555, 350, 450, 17, 9);
   ctx.fill();
 
   if (progress > 0) {
-    const bar = ctx.createLinearGradient(650, 0, 935, 0);
+    const bar = ctx.createLinearGradient(555, 0, 1005, 0);
     bar.addColorStop(0, '#6e8cff');
     bar.addColorStop(1, '#bd83ff');
-
     ctx.fillStyle = bar;
-    roundedRect(ctx, 650, 270, Math.max(18, 285 * progress), 18, 9);
+    roundedRect(ctx, 555, 350, Math.max(17, 450 * progress), 17, 9);
     ctx.fill();
   }
 
   ctx.fillStyle = '#ffffff';
   ctx.font = '16px sans-serif';
-  ctx.fillText(`${into} / ${needed} XP`, 650, 320);
+  ctx.fillText(`${into} / ${needed} XP`, 555, 397);
 
   return new AttachmentBuilder(
     await canvas.encode('png'),
-    { name: 'rank-card.png' }
+    { name: 'focus-and-play-profile.png' }
   );
 }
-
 function buildTimerPanel(room) {
   const timer = room.timer;
 
   const embed = new EmbedBuilder()
     .setColor(
       !timer ? 0x5865f2 :
-      timer.phase === 'break' ? 0x57b8f2 : 0x57f287
+      timer.phase === 'break' ? 0x57f287 : 0xf1c40f
     )
-    .setTitle('📚 تايمر المذاكرة الجماعي');
+    .setTitle('🎯 Focus & Play | جلسة المذاكرة');
 
   if (timer) {
-    const participantCount =
-      Object.keys(timer.participants ?? {}).length;
+    const participantCount = Object.keys(
+      timer.participants ?? {}
+    ).length;
 
-    const phaseName =
-      timer.phase === 'break' ? '☕ وقت الراحة' : '📖 وقت التركيز';
+    const phaseName = timer.phase === 'break'
+      ? '☕ وقت الراحة'
+      : '📚 وقت التركيز';
 
     embed.setDescription(
-      `**الحالة:** ${phaseName}\n` +
-      `**ينتهي:** <t:${Math.floor(timer.endsAt / 1000)}:R>\n` +
-      `**المشاركون:** ${participantCount} عضو\n\n` +
-      'انضم للجلسة عشان يتحسب وقتك.'
-    );
-
-    embed.addFields(
-      {
-        name: 'مدة التركيز',
-        value: `${timer.focusMinutes} دقيقة`,
-        inline: true
-      },
-      {
-        name: 'مدة الراحة',
-        value: `${timer.breakMinutes} دقيقة`,
-        inline: true
-      }
+      `**المرحلة:** ${phaseName}\n` +
+      `**ينتهي في:** <t:${Math.floor(timer.endsAt / 1000)}:R>\n` +
+      `**المشاركون:** ${participantCount}\n\n` +
+      `استمتعوا بالجلسة!`
     );
   } else {
     embed.setDescription(
-      'اختار مدة التركيز ومدة الراحة، وبعدها اضغط ابدأ.\n' +
-      'التايمر واحد فقط في الروم، وكل عضو ينضم يتحسب له وقته.'
-    );
-
-    embed.addFields(
-      {
-        name: 'مدة التركيز',
-        value: `${room.focusMinutes} دقيقة`,
-        inline: true
-      },
-      {
-        name: 'مدة الراحة',
-        value: `${room.breakMinutes} دقيقة`,
-        inline: true
-      }
+      'اختار مدة التركيز ومدة الراحة، وبعدها ابدأ الجلسة.\n' +
+      'أي عضو يقدر ينضم للجلسة ويُحسب له الوقت من لحظة انضمامه.'
     );
   }
+
+  embed.addFields(
+    {
+      name: 'مدة التركيز',
+      value: `${room.focusMinutes} دقيقة`,
+      inline: true
+    },
+    {
+      name: 'مدة الراحة',
+      value: `${room.breakMinutes} دقيقة`,
+      inline: true
+    }
+  );
 
   const focusMenu = new StringSelectMenuBuilder()
     .setCustomId('study:focus')
@@ -339,18 +344,21 @@ function buildTimerPanel(room) {
       new ButtonBuilder()
         .setCustomId('study:join')
         .setLabel('انضم للجلسة')
+        .setEmoji('🙋')
         .setStyle(ButtonStyle.Success),
 
       new ButtonBuilder()
         .setCustomId('study:stop')
-        .setLabel('إيقاف التايمر')
+        .setLabel('إيقاف الجلسة')
+        .setEmoji('⏹️')
         .setStyle(ButtonStyle.Danger)
     );
   } else {
     buttons.addComponents(
       new ButtonBuilder()
         .setCustomId('study:start')
-        .setLabel('ابدأ التايمر')
+        .setLabel('ابدأ الجلسة')
+        .setEmoji('▶️')
         .setStyle(ButtonStyle.Success)
     );
   }
@@ -380,17 +388,18 @@ async function showTimerPanel(message) {
       `https://discord.com/channels/${message.guild.id}/` +
       `${message.channelId}/${panel.id}`;
 
-    await message.reply(`لوحة التايمر موجودة بالفعل: ${link}`);
+    await message.reply(`لوحة التايمر موجودة هنا: ${link}`);
     return;
   }
 
   panel = await message.channel.send(buildTimerPanel(room));
 
   room.panelMessageId = panel.id;
+
   touch();
   await flush();
 
-  await message.reply('تم إنشاء لوحة التايمر الجماعي في الروم.');
+  await message.reply('تم إنشاء لوحة التايمر في الروم. 🎯');
 }
 
 function timerKey(guildId, channelId) {
@@ -408,11 +417,14 @@ function scheduleRoomTimer(
   const key = timerKey(guildId, channelId);
 
   const oldTimer = runningTimers.get(key);
+
   if (oldTimer) clearTimeout(oldTimer);
 
   const delay = Math.max(0, endsAt - Date.now());
 
   const timeout = setTimeout(() => {
+    if (runningTimers.get(key) !== timeout) return;
+
     runningTimers.delete(key);
 
     handleTimerEnd(
@@ -421,9 +433,9 @@ function scheduleRoomTimer(
       channelId,
       startedAt,
       phase
-    ).catch((err) =>
-      console.error('[level-bot] timer error:', err)
-    );
+    ).catch((err) => {
+      console.error('[level-bot] timer error:', err);
+    });
   }, delay);
 
   runningTimers.set(key, timeout);
@@ -459,6 +471,7 @@ async function finishRoomTimer(
   const timeout = runningTimers.get(key);
 
   if (timeout) clearTimeout(timeout);
+
   runningTimers.delete(key);
 
   const endTime = reason === 'finished'
@@ -486,21 +499,29 @@ async function finishRoomTimer(
   touch();
   await flush();
 
-  const channel = await client.channels.fetch(channelId).catch(() => null);
+  const channel = await client.channels
+    .fetch(channelId)
+    .catch(() => null);
 
-  if (channel) {
-    const panel = room.panelMessageId
-      ? await channel.messages.fetch(room.panelMessageId).catch(() => null)
-      : null;
+  if (!channel) return;
 
-    if (panel) {
-      await panel.edit(buildTimerPanel(room)).catch(() => {});
-    }
+  const panel = room.panelMessageId
+    ? await channel.messages
+        .fetch(room.panelMessageId)
+        .catch(() => null)
+    : null;
 
+  if (panel) {
+    await panel.edit(buildTimerPanel(room)).catch(() => {});
+  }
+
+  if (reason === 'finished') {
     await channel.send(
-      reason === 'finished'
-        ? '✅ انتهت جلسة المذاكرة والراحة! تم حفظ وقت المشاركين.'
-        : 'تم إيقاف التايمر وحفظ وقت المشاركين.'
+      '✅ انتهت الجلسة! تم حفظ وقت المذاكرة للمشاركين.'
+    ).catch(() => {});
+  } else {
+    await channel.send(
+      '⏹️ تم إيقاف الجلسة وحفظ وقت المشاركين.'
     ).catch(() => {});
   }
 }
@@ -524,19 +545,17 @@ async function handleTimerEnd(
     return;
   }
 
-  if (timer.phase === 'focus') {
+  if (expectedPhase === 'focus') {
+    creditCurrentPhase(timer, timer.endsAt);
+
     const breakStartedAt = timer.endsAt;
 
-    creditCurrentPhase(timer, breakStartedAt);
-
     timer.phase = 'break';
+    timer.participants = {};
 
-    timer.participants = Object.fromEntries(
-      Object.keys(timer.participants ?? {}).map((userId) => [
-        userId,
-        breakStartedAt
-      ])
-    );
+    for (const userId of Object.keys(timer.creditedMs ?? {})) {
+      timer.participants[userId] = breakStartedAt;
+    }
 
     timer.endsAt =
       breakStartedAt + timer.breakMinutes * 60_000;
@@ -544,11 +563,15 @@ async function handleTimerEnd(
     touch();
     await flush();
 
-    const channel = await client.channels.fetch(channelId).catch(() => null);
+    const channel = await client.channels
+      .fetch(channelId)
+      .catch(() => null);
 
     if (channel) {
       const panel = room.panelMessageId
-        ? await channel.messages.fetch(room.panelMessageId).catch(() => null)
+        ? await channel.messages
+            .fetch(room.panelMessageId)
+            .catch(() => null)
         : null;
 
       if (panel) {
@@ -572,28 +595,32 @@ async function handleTimerEnd(
     return;
   }
 
-  await finishRoomTimer(
-    client,
-    guildId,
-    channelId,
-    expectedStartedAt,
-    'finished'
-  );
+  if (expectedPhase === 'break') {
+    await finishRoomTimer(
+      client,
+      guildId,
+      channelId,
+      expectedStartedAt,
+      'finished'
+    );
+  }
 }
 
 export async function resumeTimers(client) {
   for (const guild of client.guilds.cache.values()) {
     const settings = await getGuild(guild.id);
+
     settings.studyRooms ??= {};
 
-    for (const [channelId, room] of Object.entries(settings.studyRooms)) {
+    for (const [channelId, room] of Object.entries(
+      settings.studyRooms
+    )) {
       if (!room.timer) continue;
 
       const timer = room.timer;
-
-      timer.creditedMs ??= {};
-      timer.participants ??= {};
       timer.phase ??= 'focus';
+      timer.participants ??= {};
+      timer.creditedMs ??= {};
 
       if (timer.endsAt <= Date.now()) {
         await handleTimerEnd(
@@ -630,7 +657,10 @@ export async function onMessage(message) {
     const sorted = Object.entries(settings.members)
       .sort((a, b) => b[1].xp - a[1].xp);
 
-    const position = sorted.findIndex(([id]) => id === message.author.id);
+    const position = sorted.findIndex(
+      ([id]) => id === message.author.id
+    );
+
     const rank = position === -1 ? 0 : position + 1;
 
     const card = await createRankCard(
@@ -697,17 +727,15 @@ export async function handleInteraction(interaction) {
 
   const customId = interaction.customId;
 
-  if (
-    !customId ||
-    !customId.startsWith('study:')
-  ) {
-    return;
-  }
+  if (!customId || !customId.startsWith('study:')) return;
 
   const settings = await getGuild(interaction.guildId);
   const room = getStudyRoom(settings, interaction.channelId);
 
-  if (customId === 'study:focus' || customId === 'study:break') {
+  if (
+    customId === 'study:focus' ||
+    customId === 'study:break'
+  ) {
     if (room.timer) {
       await interaction.reply({
         content: 'مينفعش تغير الإعدادات أثناء تشغيل التايمر.',
@@ -866,300 +894,6 @@ export async function handleCommand(interaction) {
     const { level, into, needed } = levelOf(member.xp);
 
     const sorted = Object.entries(settings.members)
-      .sort((a, b) => b[er.startedAt !== expectedStartedAt) return;
-
-  const key = timerKey(guildId, channelId);
-  const timeout = runningTimers.get(key);
-
-  if (timeout) clearTimeout(timeout);
-  runningTimers.delete(key);
-
-  const endTime = reason === 'finished'
-    ? timer.endsAt
-    : Math.min(Date.now(), timer.endsAt);
-
-  for (const [userId, joinedAt] of Object.entries(timer.participants ?? {})) {
-    const earnedMs = Math.max(0, endTime - joinedAt);
-
-    if (earnedMs <= 0) continue;
-
-    const member = getMember(settings, userId);
-    member.studyMs = (member.studyMs ?? 0) + earnedMs;
-
-    if (earnedMs >= 60_000) {
-      member.studySessions = (member.studySessions ?? 0) + 1;
-    }
-  }
-
-  room.timer = null;
-  touch();
-  await flush();
-
-  const channel = await client.channels.fetch(channelId).catch(() => null);
-
-  if (channel) {
-    const panel = room.panelMessageId
-      ? await channel.messages.fetch(room.panelMessageId).catch(() => null)
-      : null;
-
-    if (panel) {
-      await panel.edit(buildTimerPanel(room, channelId)).catch(() => {});
-    }
-
-    if (reason === 'finished') {
-      await channel.send(
-        `⏰ انتهى وقت التركيز! خذوا راحة لمدة **${timer.breakMinutes} دقيقة**.`
-      ).catch(() => {});
-    } else {
-      await channel.send('تم إيقاف التايمر وحفظ وقت المشاركين.').catch(() => {});
-    }
-  }
-}
-
-export async function resumeTimers(client) {
-  for (const guild of client.guilds.cache.values()) {
-    const settings = await getGuild(guild.id);
-    settings.studyRooms ??= {};
-
-    for (const [channelId, room] of Object.entries(settings.studyRooms)) {
-      if (!room.timer) continue;
-
-      if (room.timer.endsAt <= Date.now()) {
-        await finishRoomTimer(
-          client,
-          guild.id,
-          channelId,
-          room.timer.startedAt,
-          'finished'
-        );
-      } else {
-        scheduleRoomTimer(
-          client,
-          guild.id,
-          channelId,
-          room.timer.startedAt,
-          room.timer.endsAt
-        );
-      }
-    }
-  }
-}
-
-export async function onMessage(message) {
-  if (!message.guild || message.author.bot) return;
-
-  const content = message.content.trim();
-  const settings = await getGuild(message.guild.id);
-
-  // Plain-text commands
-  if (content === 'بروف') {
-    const member = getMember(settings, message.author.id);
-    const { level, into, needed } = levelOf(member.xp);
-
-    const sorted = Object.entries(settings.members)
-      .sort((a, b) => b[1].xp - a[1].xp);
-
-    const position = sorted.findIndex(([id]) => id === message.author.id);
-    const rank = position === -1 ? 0 : position + 1;
-
-    const card = await createRankCard(
-      message.author,
-      member,
-      level,
-      rank,
-      into,
-      needed
-    );
-
-    await message.reply({
-      content:
-        `📚 **وقت المذاكرة:** ${formatStudyTime(member.studyMs)}\n` +
-        `🎯 **عدد الجلسات:** ${member.studySessions ?? 0}`,
-      files: [card]
-    });
-
-    return;
-  }
-
-  if (content === 'تايمر') {
-    await showTimerPanel(message);
-    return;
-  }
-
-  settings.ignored ??= [];
-  if (settings.ignored.includes(message.channelId)) return;
-
-  const member = getMember(settings, message.author.id);
-  const now = Date.now();
-
-  member.messages++;
-
-  if (now - member.last < COOLDOWN_MS) {
-    touch();
-    return;
-  }
-
-  const before = levelOf(member.xp).level;
-  member.xp += 15 + Math.floor(Math.random() * 11);
-  member.last = now;
-  touch();
-
-  const after = levelOf(member.xp).level;
-
-  if (after > before) {
-    const channel =
-      (settings.channelId &&
-        message.guild.channels.cache.get(settings.channelId)) ||
-      message.channel;
-
-    await channel.send({
-      content: `<@${message.author.id}> reached level **${after}**.`
-    }).catch(() => {});
-  }
-}
-
-export async function handleInteraction(interaction) {
-  if (!interaction.guildId || !interaction.channelId) return;
-
-  const settings = await getGuild(interaction.guildId);
-  const room = getStudyRoom(settings, interaction.channelId);
-  const customId = interaction.customId;
-
-  if (customId === 'study:focus' || customId === 'study:break') {
-    if (room.timer) {
-      await interaction.reply({
-        content: 'مينفعش تغير الإعدادات أثناء تشغيل التايمر.',
-        ephemeral: true
-      });
-      return;
-    }
-
-    const value = Number(interaction.values[0]);
-
-    if (customId === 'study:focus') {
-      room.focusMinutes = value;
-    } else {
-      room.breakMinutes = value;
-    }
-
-    touch();
-    await flush();
-    await interaction.update(buildTimerPanel(room, interaction.channelId));
-    return;
-  }
-
-  if (customId === 'study:start') {
-    if (room.timer) {
-      await interaction.reply({
-        content: 'فيه تايمر شغال بالفعل في الروم.',
-        ephemeral: true
-      });
-      return;
-    }
-
-    const now = Date.now();
-
-    room.timer = {
-      startedAt: now,
-      endsAt: now + room.focusMinutes * 60_000,
-      focusMinutes: room.focusMinutes,
-      breakMinutes: room.breakMinutes,
-      startedBy: interaction.user.id,
-      phase: 'focus',
-      participants: {
-        [interaction.user.id]: now
-      }
-    };
-
-    touch();
-    await flush();
-
-    scheduleRoomTimer(
-      interaction.client,
-      interaction.guildId,
-      interaction.channelId,
-      now,
-      room.timer.endsAt
-    );
-
-    await interaction.update(buildTimerPanel(room, interaction.channelId));
-    return;
-  }
-
-  if (customId === 'study:join') {
-    if (!room.timer) {
-      await interaction.reply({
-        content: 'مفيش تايمر شغال حاليًا.',
-        ephemeral: true
-      });
-      return;
-    }
-
-    if (room.timer.participants[interaction.user.id]) {
-      await interaction.reply({
-        content: 'أنت بالفعل منضم للجلسة.',
-        ephemeral: true
-      });
-      return;
-    }
-
-    room.timer.participants[interaction.user.id] = Date.now();
-
-    touch();
-    await flush();
-
-    await interaction.update(buildTimerPanel(room, interaction.channelId));
-    return;
-  }
-
-  if (customId === 'study:stop') {
-    if (!room.timer) {
-      await interaction.reply({
-        content: 'مفيش تايمر شغال حاليًا.',
-        ephemeral: true
-      });
-      return;
-    }
-
-    const isStarter = room.timer.startedBy === interaction.user.id;
-    const isAdmin = interaction.memberPermissions?.has(
-      PermissionFlagsBits.ManageGuild
-    );
-
-    if (!isStarter && !isAdmin) {
-      await interaction.reply({
-        content: 'إيقاف التايمر متاح للشخص اللي بدأه أو للمشرفين فقط.',
-        ephemeral: true
-      });
-      return;
-    }
-
-    const startedAt = room.timer.startedAt;
-
-    await interaction.deferUpdate();
-
-    await finishRoomTimer(
-      interaction.client,
-      interaction.guildId,
-      interaction.channelId,
-      startedAt,
-      'stopped'
-    );
-  }
-}
-
-export async function handleCommand(interaction) {
-  const settings = await getGuild(interaction.guildId);
-  settings.ignored ??= [];
-
-  if (interaction.commandName === 'rank') {
-    const user =
-      interaction.options.getUser('user') ?? interaction.user;
-
-    const member = getMember(settings, user.id);
-    const { level, into, needed } = levelOf(member.xp);
-
-    const sorted = Object.entries(settings.members)
       .sort((a, b) => b[1].xp - a[1].xp);
 
     const position = sorted.findIndex(([id]) => id === user.id);
@@ -1213,7 +947,9 @@ export async function handleCommand(interaction) {
 
   if (sub === 'channel') {
     const channel = interaction.options.getChannel('channel');
+
     settings.channelId = channel ? channel.id : null;
+
     touch();
     await flush();
 
@@ -1247,7 +983,9 @@ export async function handleCommand(interaction) {
 
   } else if (sub === 'reset') {
     const user = interaction.options.getUser('user');
+
     delete settings.members[user.id];
+
     touch();
     await flush();
 
