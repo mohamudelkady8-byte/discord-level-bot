@@ -97,13 +97,7 @@ export function levelOf(totalXp = 0) {
 function getMember(settings, userId) {
   settings.members ??= {};
 
-  const member = settings.members[userId] ??= {
-    xp: 0,
-    last: 0,
-    messages: 0,
-    studyMs: 0,
-    studySessions: 0
-  };
+  const member = settings.members[userId] ??= {};
 
   member.xp ??= 0;
   member.last ??= 0;
@@ -444,16 +438,17 @@ function scheduleRoomTimer(
 function creditCurrentPhase(timer, endTime) {
   timer.creditedMs ??= {};
 
+  const safeEnd = Math.min(endTime, timer.endsAt);
+
   for (const [userId, joinedAt] of Object.entries(
     timer.participants ?? {}
   )) {
-    const earnedMs = Math.max(0, endTime - joinedAt);
+    const earnedMs = Math.max(0, safeEnd - joinedAt);
 
     timer.creditedMs[userId] =
       (timer.creditedMs[userId] ?? 0) + earnedMs;
   }
 }
-
 async function finishRoomTimer(
   client,
   guildId,
