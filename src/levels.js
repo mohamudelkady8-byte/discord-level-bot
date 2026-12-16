@@ -1414,3 +1414,4 @@ export async function handleInteraction(interaction) {
     }
   }
 }
+export const handleCommand = handleInteraction;
