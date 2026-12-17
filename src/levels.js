@@ -1,4 +1,6 @@
 import { randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import {
   ChannelType,
   EmbedBuilder,
@@ -85,7 +87,8 @@ const THEMES = {
     accent: ['#8fa0ff', '#c79bff'],
     stars: true,
     moon: true,
-    petals: '214,196,255'
+    petals: '214,196,255',
+    useImage: true
   },
   sunset: {
     label: 'غروب',
@@ -121,6 +124,22 @@ const THEMES = {
     petals: null
   }
 };
+
+// خلفية اختيارية: حط صورة باسم assets/timer-bg.jpg جنب فولدر src وهتتستخدم كخلفية للشكل الليلي
+const BG_PATH = fileURLToPath(new URL('../assets/timer-bg.jpg', import.meta.url));
+let customBg;
+
+async function getCustomBackground() {
+  if (customBg !== undefined) return customBg;
+
+  try {
+    customBg = existsSync(BG_PATH) ? await loadImage(BG_PATH) : null;
+  } catch {
+    customBg = null;
+  }
+
+  return customBg;
+}
 
 const runningTimers = new Map();
 const refreshers = new Map();
@@ -326,7 +345,7 @@ async function createRankCard({
 
   ctx.font = 'bold 23px sans-serif';
   ctx.fillText(formatStudyTime(member.studyMs), 735, 326);
-  
+
   const progress = Math.max(0, Math.min(1, into / Math.max(1, needed)));
 
   ctx.fillStyle = '#b7c4ff';
@@ -390,6 +409,369 @@ async function buildProfile(settings, user, guildMember) {
 }
 
 // ---------------------------------------------------------------------
+// صورة التايمر (سماء ليلية + ساعة كبيرة + شريط تقدم + قبعة تخرج)
+// ---------------------------------------------------------------------
+async function createTimerImage({
+  theme,
+  remainingMs,
+  totalMs,
+  phase,
+  paused,
+  idle
+}) {
+  const W = 900;
+  const H = 560;
+  const canvas = createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  const rand = seeded(7);
+
+  ctx.save();
+  roundedRect(ctx, 0, 0, W, H, 36);
+  ctx.clip();
+
+  // الخلفية
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, theme.bg[0]);
+  bg.addColorStop(0.55, theme.bg[1]);
+  bg.addColorStop(1, theme.bg[2]);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  const photo = theme.useImage ? await getCustomBackground() : null;
+
+  if (photo) {
+    const scale = Math.max(W / photo.width, H / photo.height);
+    const dw = photo.width * scale;
+    const dh = photo.height * scale;
+
+    ctx.drawImage(photo, (W - dw) / 2, (H - dh) / 2, dw, dh);
+
+    const shade = ctx.createLinearGradient(0, 0, 0, H);
+    shade.addColorStop(0, 'rgba(5,8,30,0.20)');
+    shade.addColorStop(1, 'rgba(5,8,30,0.45)');
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // نجوم
+  if (theme.stars && !photo) {
+    for (let i = 0; i < 80; i++) {
+      const x = rand() * W;
+      const y = rand() * H * 0.75;
+      const r = rand() * 1.8 + 0.4;
+
+      ctx.fillStyle = `rgba(255,255,255,${0.25 + rand() * 0.65})`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // هلال
+  if (theme.moon && !photo) {
+    const moon = createCanvas(180, 180);
+    const m = moon.getContext('2d');
+
+    m.fillStyle = '#f6f2ff';
+    m.beginPath();
+    m.arc(90, 90, 52, 0, Math.PI * 2);
+    m.fill();
+
+    m.globalCompositeOperation = 'destination-out';
+    m.beginPath();
+    m.arc(112, 76, 46, 0, Math.PI * 2);
+    m.fill();
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(210,200,255,0.8)';
+    ctx.shadowBlur = 35;
+    ctx.drawImage(moon, 690, 25);
+    ctx.restore();
+  }
+
+  // بتلات زهور (للشكل الليلي)
+  if (theme.petals && !photo) {
+    for (let i = 0; i < 34; i++) {
+      const topRight = i % 2 === 0;
+      const x = topRight ? W - rand() * 260 : rand() * 230;
+      const y = topRight ? rand() * 170 : H - rand() * 170;
+
+      ctx.fillStyle = `rgba(${theme.petals},${0.12 + rand() * 0.3})`;
+      ctx.beginPath();
+      ctx.ellipse(
+        x,
+        y,
+        10 + rand() * 12,
+        5 + rand() * 7,
+        rand() * Math.PI,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+    }
+  }
+
+  // توهج خلف الوقت
+  const glow = ctx.createRadialGradient(W / 2, 300, 20, W / 2, 300, 340);
+  glow.addColorStop(0, theme.glow);
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+
+  // اسم المرحلة
+  const label = idle
+    ? 'READY'
+    : paused
+      ? 'PAUSED'
+      : phase === 'break'
+        ? 'BREAK'
+        : 'FOCUS';
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  ctx.font = 'bold 30px sans-serif';
+  ctx.fillText(label, W / 2, 185);
+
+  // الوقت
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.35)';
+  ctx.shadowBlur = 18;
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '150px sans-serif';
+  ctx.fillText(formatClock(remainingMs), W / 2, 330);
+  ctx.restore();
+
+  // شريط التقدم
+  const progress = idle
+    ? 0
+    : Math.max(0, Math.min(1, 1 - remainingMs / Math.max(1, totalMs)));
+
+  const barW = 460;
+  const barX = (W - barW) / 2;
+
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  roundedRect(ctx, barX, 375, barW, 8, 4);
+  ctx.fill();
+
+  if (progress > 0) {
+    const fill = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+    fill.addColorStop(0, theme.accent[0]);
+    fill.addColorStop(1, theme.accent[1]);
+
+    ctx.fillStyle = fill;
+    roundedRect(ctx, barX, 375, Math.max(8, barW * progress), 8, 4);
+    ctx.fill();
+  }
+
+  // قبعة التخرج
+  const cx = W / 2;
+  const cy = 465;
+
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - 26);
+  ctx.lineTo(cx + 52, cy - 6);
+  ctx.lineTo(cx, cy + 14);
+  ctx.lineTo(cx - 52, cy - 6);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(cx - 30, cy + 6);
+  ctx.lineTo(cx - 30, cy + 24);
+  ctx.quadraticCurveTo(cx, cy + 44, cx + 30, cy + 24);
+  ctx.lineTo(cx + 30, cy + 6);
+  ctx.quadraticCurveTo(cx, cy + 26, cx - 30, cy + 6);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(cx + 46, cy - 4);
+  ctx.lineTo(cx + 46, cy + 22);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx + 46, cy + 25, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+
+  return canvas.encode('png');
+}
+
+// ---------------------------------------------------------------------
+// لوحة التايمر
+// ---------------------------------------------------------------------
+async function buildTimerPanel(room) {
+  const timer = room.timer;
+  const theme = THEMES[room.style] ?? THEMES.night;
+  const phase = timer?.phase ?? 'focus';
+
+  const totalMs = timer
+    ? (phase === 'break' ? timer.breakMinutes : timer.focusMinutes) * 60_000
+    : room.focusMinutes * 60_000;
+
+  const remainingMs = !timer
+    ? totalMs
+    : timer.paused
+      ? timer.remainingMs ?? 0
+      : Math.max(0, timer.endsAt - Date.now());
+
+  const image = await createTimerImage({
+    theme,
+    remainingMs,
+    totalMs,
+    phase,
+    paused: Boolean(timer?.paused),
+    idle: !timer
+  });
+
+  const file = new AttachmentBuilder(image, { name: 'timer.png' });
+
+  const embed = new EmbedBuilder()
+    .setColor(theme.color)
+    .setTitle('📚 Study Time')
+    .setImage('attachment://timer.png');
+
+  if (timer) {
+    const participantCount = Object.keys(timer.participants ?? {}).length;
+    const minutes = Math.round(totalMs / 60_000);
+    const phaseName = phase === 'break' ? '☕ وقت الراحة' : '📖 وقت التركيز';
+
+    const statusLine = timer.paused
+      ? '⏸️ متوقف مؤقتًا'
+      : `ينتهي <t:${Math.floor(timer.endsAt / 1000)}:R>`;
+
+    embed.setDescription(
+      `⏱️ **${formatClock(remainingMs)}** (${minutes} دقيقة)\n` +
+      `${statusLine}\n` +
+      `🆔 **Timer ID:** \`${timer.id ?? '-'}\``
+    );
+
+    embed.setFooter({
+      text: `${phaseName} • المشاركون: ${participantCount}`
+    });
+  } else {
+    embed.setDescription(
+      'اختار مدة التركيز ومدة الراحة وشكل التايمر، وبعدها ابدأ الجلسة.\n' +
+      'أي عضو يقدر ينضم للجلسة ويُحسب له الوقت من لحظة انضمامه.'
+    );
+
+    embed.addFields(
+      {
+        name: 'مدة التركيز',
+        value: `${room.focusMinutes} دقيقة`,
+        inline: true
+      },
+      {
+        name: 'مدة الراحة',
+        value: `${room.breakMinutes} دقيقة`,
+        inline: true
+      },
+      {
+        name: 'الشكل',
+        value: `${theme.emoji} ${theme.label}`,
+        inline: true
+      }
+    );
+  }
+
+  const components = [];
+
+  if (!timer) {
+    components.push(
+      new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId('study:focus')
+          .setPlaceholder('اختار مدة التركيز')
+          .addOptions(
+            FOCUS_OPTIONS.map((n) => ({
+              label: `${n} دقيقة`,
+              value: String(n),
+              default: room.focusMinutes === n
+            }))
+          )
+      ),
+      new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId('study:break')
+          .setPlaceholder('اختار مدة الراحة')
+          .addOptions(
+            BREAK_OPTIONS.map((n) => ({
+              label: `${n} دقيقة`,
+              value: String(n),
+              default: room.breakMinutes === n
+            }))
+          )
+      ),
+      new ActionRowBuilder().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId('study:style')
+          .setPlaceholder('اختار شكل التايمر')
+          .addOptions(
+            Object.entries(THEMES).map(([key, t]) => ({
+              label: t.label,
+              value: key,
+              emoji: t.emoji,
+              default: room.style === key
+            }))
+          )
+      ),
+      new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setCustomId('study:start')
+          .setLabel('ابدأ الجلسة')
+          .setEmoji('▶️')
+          .setStyle(ButtonStyle.Success)
+      )
+    );
+  } else {
+    components.push(
+      new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setCustomId('study:pause')
+          .setLabel(timer.paused ? 'استئناف' : 'إيقاف مؤقت')
+          .setEmoji(timer.paused ? '▶️' : '⏸️')
+          .setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder()
+          .setCustomId('study:stop')
+          .setLabel('إنهاء')
+          .setEmoji('⏹️')
+          .setStyle(ButtonStyle.Danger),
+        new ButtonBuilder()
+          .setCustomId('study:join')
+          .setLabel('انضم')
+          .setEmoji('🙋')
+          .setStyle(ButtonStyle.Success)
+      )
+    );
+  }
+
+  return {
+    embeds: [embed],
+    components,
+    files: [file],
+    attachments: []
+  };
+}
+
+// بيبعت لوحة تايمر جديدة في آخر الشات (ويمسح القديمة لو موجودة)
+async function showTimerPanel(message) {
+  const settings = await getGuild(message.guild.id);
+  const room = getStudyRoom(settings, message.channelId);
+
+  if (room.panelMessageId) {
+    const old = await message.channel.messages
+      .fetch(room.panelMessageId)
+      .catch(() => null);
+
+    if (old) await old.delete().catch(() => {});
+  }
+
+  const { attachments, ...payload } = await buildTimerPanel(room);
+  const panel = await message.channel.send(pa--
 // صورة التايمر (سماء ليلية + ساعة كبيرة + شريط تقدم + قبعة تخرج)
 // ---------------------------------------------------------------------
 async function createTimerImage({
