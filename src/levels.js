@@ -296,7 +296,7 @@ async function createRankCard({
   ctx.font = 'bold 28px sans-serif';
   ctx.fillText(`LEVEL ${level}`, 302, 220);
 
-ctx.fillStyle = '#30396c';
+  ctx.fillStyle = '#30396c';
   roundedRect(ctx, 850, 125, 155, 112, 22);
   ctx.fill();
 
@@ -326,7 +326,7 @@ ctx.fillStyle = '#30396c';
 
   ctx.font = 'bold 23px sans-serif';
   ctx.fillText(formatStudyTime(member.studyMs), 735, 326);
-
+  
   const progress = Math.max(0, Math.min(1, into / Math.max(1, needed)));
 
   ctx.fillStyle = '#b7c4ff';
@@ -603,9 +603,9 @@ async function buildTimerPanel(room) {
   if (timer) {
     const participantCount = Object.keys(timer.participants ?? {}).length;
     const minutes = Math.round(totalMs / 60_000);
-    const phaseName
+    const phaseName = phase === 'break' ? '☕ وقت الراحة' : '📖 وقت التركيز';
 
-  const statusLine = timer.paused
+    const statusLine = timer.paused
       ? '⏸️ متوقف مؤقتًا'
       : `ينتهي <t:${Math.floor(timer.endsAt / 1000)}:R>`;
 
@@ -915,6 +915,7 @@ async function finishRoomTimer(
     ).catch(() => {});
   }
 }
+
 async function handleTimerEnd(
   client,
   guildId,
@@ -1278,9 +1279,9 @@ export async function handleInteraction(interaction) {
         ephemeral: true
       });
       return;
-        }
-    
-if (!canControlTimer(interaction, timer)) {
+    }
+
+    if (!canControlTimer(interaction, timer)) {
       await interaction.reply({
         content: 'الإيقاف المؤقت متاح للشخص اللي بدأ التايمر أو للمشرفين فقط.',
         ephemeral: true
@@ -1450,3 +1451,5 @@ export async function handleCommand(interaction) {
     });
   }
 }
+
+  
