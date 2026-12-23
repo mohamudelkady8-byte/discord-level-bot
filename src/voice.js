@@ -731,7 +731,7 @@ async function runVoiceAction(interaction, id) {
 
   if (id === 'vc:limit') {
     await interaction.showModal(
-      textModal('vc:limit_modal', 'عدد الأعضاء', 'limit', 'الحد الأقصى (0 = بدون حد
+      textModal('vc:limit_modal', 'عدد الأعضاء', 'limit', 'الحد الأقصى (0 = بدون حد)', {
 max: 2,
         placeholder: '0 - 99'
       })
