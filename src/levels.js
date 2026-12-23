@@ -1,6 +1,7 @@
 import {
   ChannelType,
   EmbedBuilder,
+  GatewayIntentBits,
   PermissionFlagsBits,
   SlashCommandBuilder
 } from 'discord.js';
@@ -13,10 +14,21 @@ import {
   weeklyStudyMs
 } from './helpers.js';
 import { buildProfile } from './profile.js';
-import { showTimerPanel } from './timer.js';
+import {
+  handleInteraction as handleStudyInteraction,
+  resumeTimers as resumeStudyTimers,
+  showTimerPanel
+} from './timer.js';
+import {
+  handleVoiceCommand,
+  handleVoiceInteraction,
+  onVoiceStateUpdate,
+  resumeVoiceRooms,
+  voiceCommand
+} from './voice.js';
 
 export { levelOf, xpForLevel } from './helpers.js';
-export { handleInteraction, resumeTimers } from './timer.js';
+export { onVoiceStateUpdate } from './voice.js';
 
 export const commands = [
   new SlashCommandBuilder()
@@ -80,10 +92,44 @@ export const commands = [
             .setDescription('Whose')
             .setRequired(true)
         )
-    )
+    )  ,
+  voiceCommand
 ].map((command) => command.toJSON());
 
 const COOLDOWN_MS = 60_000;
+
+// أزرار الرومات الصوتية بتبدأ بـ vc: وأزرار التايمر بتبدأ بـ study:
+export async function handleInteraction(interaction) {
+  await handleStudyInteraction(interaction);
+}
+
+// الرومات الصوتية بتسمع للأحداث بنفسها (مش محتاجة تعديل في index.js)
+let voiceHooked = false;
+
+function hookVoiceRooms(client) {
+  if (voiceHooked) return;
+  voiceHooked = true;
+
+  if (!client.options.intents.has(GatewayIntentBits.GuildVoiceStates)) {
+    console.warn(
+      '[level-bot] GuildVoiceStates intent is missing: add GatewayIntentBits.GuildVoiceStates to the client intents.'
+    );
+  }
+
+  client.on('voiceStateUpdate', onVoiceStateUpdate);
+
+  client.on('interactionCreate', (interaction) => {
+    handleVoiceInteraction(interaction).catch((err) => {
+      console.error('[level-bot] voice interaction error:', err);
+    });
+  });
+}
+
+export async function resumeTimers(client) {
+  hookVoiceRooms(client);
+  await resumeStudyTimers(client);
+  await resumeVoiceRooms(client);
+}
 
 // ليدربورد المذاكرة (آخر 7 أيام أو الإجمالي)
 function buildStudyBoard(settings, viewerId, period) {
@@ -219,6 +265,11 @@ export async function handleCommand(interaction) {
     await interaction.reply({
       embeds: [buildStudyBoard(settings, interaction.user.id, period)]
     });
+    return;
+  }
+
+  if (interaction.commandName === 'voice') {
+    await handleVoiceCommand(interaction, settings);
     return;
   }
 
