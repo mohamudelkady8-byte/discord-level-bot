@@ -4,6 +4,7 @@ import {
   formatStudyTime,
   getMember,
   getRank,
+  getStreak,
   levelOf,
   roundedRect
 } from './helpers.js';
@@ -12,6 +13,7 @@ import {
 // كارت البروفايل
 // ---------------------------------------------------------------------
 async function createRankCard({
+  streak,
   displayName,
   avatarURL,
   member,
@@ -78,6 +80,11 @@ async function createRankCard({
   ctx.fillStyle = '#aab8ff';
   ctx.font = 'bold 28px sans-serif';
   ctx.fillText(`LEVEL ${level}`, 302, 220);
+
+  if (streak > 0) {
+    ctx.fillStyle = '#ffb347';
+    ctx.fillText(`STREAK ${streak} DAY${streak === 1 ? '' : 'S'}`, 540, 220);
+  }
 
   ctx.fillStyle = '#30396c';
   roundedRect(ctx, 850, 125, 155, 112, 22);
@@ -153,7 +160,10 @@ export async function buildProfile(settings, user, guildMember) {
     size: 256
   });
 
+  const { streak, best } = getStreak(member);
+
   const card = await createRankCard({
+    streak,
     displayName,
     avatarURL,
     member,
@@ -167,6 +177,7 @@ export async function buildProfile(settings, user, guildMember) {
   return {
     content:
       `📚 **وقت المذاكرة:** ${formatStudyTime(member.studyMs)}\n` +
+      `🔥 **الستريك:** ${streak} يوم (أعلى ستريك: ${best})\n` +
       `🎯 **عدد الجلسات:** ${member.studySessions ?? 0}`,
     files: [card]
   };
