@@ -116,9 +116,8 @@ export const voiceCommand = new SlashCommandBuilder()
       .setDescription('Pick the channel members join to create their own room')
       .addChannelOption((option) =>
         option.setName('channel')
-          .setDescription('The join-to-create voice channel')
+          .setDescription('Join-to-create voice channel (leave empty to create one)')
           .addChannelTypes(ChannelType.GuildVoice)
-          .setRequired(true)
       )
   )
   .addSubcommand((sub) =>
@@ -131,7 +130,24 @@ export async function handleVoiceCommand(interaction, settings) {
   const sub = interaction.options.getSubcommand();
 
   if (sub === 'setup') {
-    const channel = interaction.options.getChannel('channel');
+    let channel = interaction.options.getChannel('channel');
+
+    // لو مفيش روم محددة، البوت بيعمل روم الإنشاء بنفسه
+    if (!channel) {
+      channel = await interaction.guild.channels.create({
+        name: '➕ اعمل روم',
+        type: ChannelType.GuildVoice,
+        reason: 'Join-to-create channel'
+      }).catch(() => null);
+
+      if (!channel) {
+        await interaction.reply({
+          content: 'مقدرتش أعمل الروم. اتأكد إن البوت عنده صلاحية Manage Channels.',
+          ephemeral: true
+        });
+        return;
+      }
+    }
 
     voice.creatorId = channel.id;
 
@@ -732,7 +748,7 @@ async function runVoiceAction(interaction, id) {
   if (id === 'vc:limit') {
     await interaction.showModal(
       textModal('vc:limit_modal', 'عدد الأعضاء', 'limit', 'الحد الأقصى (0 = بدون حد)', {
-max: 2,
+        max: 2,
         placeholder: '0 - 99'
       })
     );
