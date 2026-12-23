@@ -5,7 +5,13 @@ import {
   SlashCommandBuilder
 } from 'discord.js';
 import { flush, getGuild, touch } from './store.js';
-import { getMember, levelOf } from './helpers.js';
+import {
+  formatStudyTime,
+  getMember,
+  getStreak,
+  levelOf,
+  weeklyStudyMs
+} from './helpers.js';
 import { buildProfile } from './profile.js';
 import { showTimerPanel } from './timer.js';
 
@@ -18,6 +24,17 @@ export const commands = [
     .setDescription('Your level, or someone else\'s')
     .addUserOption((option) =>
       option.setName('user').setDescription('Whose profile')
+    ),
+  new SlashCommandBuilder()
+    .setName('studyboard')
+    .setDescription('Top members by study time')
+    .addStringOption((option) =>
+      option.setName('period')
+        .setDescription('Time range')
+        .addChoices(
+          { name: 'Last 7 days', value: 'week' },
+          { name: 'All time', value: 'all' }
+        )
     ),
   new SlashCommandBuilder()
     .setName('leaderboard')
@@ -68,6 +85,47 @@ export const commands = [
 
 const COOLDOWN_MS = 60_000;
 
+// ليدربورد المذاكرة (آخر 7 أيام أو الإجمالي)
+function buildStudyBoard(settings, viewerId, period) {
+  const weekly = period !== 'all';
+
+  const rows = Object.entries(settings.members ?? {})
+    .map(([id, m]) => ({
+      id,
+      ms: weekly ? weeklyStudyMs(m) : (m.studyMs ?? 0),
+      streak: getStreak(m).streak
+    }))
+    .filter((row) => row.ms >= 60_000)
+    .sort((a, b) => b.ms - a.ms);
+
+  const medals = ['🥇', '🥈', '🥉'];
+
+  const lines = rows.slice(0, 10).map((row, i) =>
+    `${medals[i] ?? `**${i + 1}.**`} <@${row.id}> — ${formatStudyTime(row.ms)}` +
+    (row.streak >= 2 ? ` 🔥${row.streak}` : '')
+  );
+
+  const mine = rows.findIndex((row) => row.id === viewerId);
+
+  return new EmbedBuilder()
+    .setColor(0x5865f2)
+    .setTitle(
+      weekly
+        ? '📚 أكتر المذاكرين في آخر 7 أيام'
+        : '📚 أكتر المذاكرين على الإطلاق'
+    )
+    .setDescription(
+      lines.length
+        ? lines.join('\n')
+        : 'لسه محدش ذاكر. ابدأ جلسة بكلمة `تايمر`!'
+    )
+    .setFooter({
+      text: mine === -1
+        ? 'ابدأ جلسة عشان تظهر في الترتيب'
+        : `ترتيبك: #${mine + 1} • ${formatStudyTime(rows[mine].ms)}`
+    });
+}
+
 export async function onMessage(message) {
   if (!message.guild || message.author.bot) return;
 
@@ -85,6 +143,14 @@ export async function onMessage(message) {
     const payload = await buildProfile(settings, targetUser, targetMember);
 
     await message.reply(payload);
+    return;
+  }
+
+  if (content === 'ليدر') {
+    await message.reply({
+      embeds: [buildStudyBoard(settings, message.author.id, 'week')],
+      allowedMentions: { repliedUser: false }
+    });
     return;
   }
 
@@ -144,6 +210,15 @@ export async function handleCommand(interaction) {
     const payload = await buildProfile(settings, user, guildMember);
 
     await interaction.editReply(payload);
+    return;
+  }
+
+  if (interaction.commandName === 'studyboard') {
+    const period = interaction.options.getString('period') ?? 'week';
+
+    await interaction.reply({
+      embeds: [buildStudyBoard(settings, interaction.user.id, period)]
+    });
     return;
   }
 
