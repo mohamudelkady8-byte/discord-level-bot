@@ -732,3 +732,323 @@ async function runVoiceAction(interaction, id) {
   if (id === 'vc:limit') {
     await interaction.showModal(
       textModal('vc:limit_modal', 'عدد الأعضاء', 'limit', 'الحد الأقصى (0 = بدون حد
+max: 2,
+        placeholder: '0 - 99'
+      })
+    );
+    return;
+  }
+
+  if (id === 'vc:quality') {
+    const maxKbps = Math.floor((guild.maximumBitrate ?? 96_000) / 1000);
+    const options = [32, 64, 96, 128, 256, 384].filter((n) => n <= maxKbps);
+
+    await interaction.reply({
+      content: 'اختار جودة الصوت:',
+      components: [
+        new ActionRowBuilder().addComponents(
+          new StringSelectMenuBuilder()
+            .setCustomId('vc:quality_pick')
+            .setPlaceholder('الجودة')
+            .addOptions(
+              options.map((n) => ({
+                label: `${n} kbps`,
+                value: String(n),
+                default: Math.round(channel.bitrate / 1000) === n
+              }))
+            )
+        )
+      ],
+      ephemeral: true
+    });
+    return;
+  }
+
+  if (id === 'vc:permit') {
+    await interaction.reply({
+      content: 'اختار الأعضاء اللي هتسمح لهم يدخلوا الروم:',
+      components: [userPicker('vc:permit_pick', 'اختار أعضاء', 5)],
+      ephemeral: true
+    });
+    return;
+  }
+
+  if (id === 'vc:block') {
+    await interaction.reply({
+      content: 'اختار الأعضاء اللي هتمنعهم من الروم:',
+      components: [userPicker('vc:block_pick', 'اختار أعضاء', 5)],
+      ephemeral: true
+    });
+    return;
+  }
+
+  if (id === 'vc:kick') {
+    await interaction.reply({
+      content: 'اختار الأعضاء اللي هتطردهم من الروم:',
+      components: [userPicker('vc:kick_pick', 'اختار أعضاء', 5)],
+      ephemeral: true
+    });
+    return;
+  }
+
+  if (id === 'vc:partner' || id === 'vc:transfer') {
+    if (!isOwner) {
+      await interaction.reply({
+        content: 'ده متاح للمالك بس.',
+        ephemeral: true
+      });
+      return;
+    }
+
+    await interaction.reply({
+      content: id === 'vc:partner'
+        ? 'اختار شريك (لو هو شريك بالفعل هيتشال):'
+        : 'اختار المالك الجديد:',
+      components: [
+        userPicker(
+          id === 'vc:partner' ? 'vc:partner_pick' : 'vc:transfer_pick',
+          'اختار عضو'
+        )
+      ],
+      ephemeral: true
+    });
+    return;
+  }
+
+  if (id === 'vc:timer') {
+    await interaction.deferReply({ ephemeral: true });
+
+    await showTimerPanel({
+      guild,
+      channelId: channel.id,
+      channel,
+      client: interaction.client
+    });
+
+    await interaction.editReply('⏱️ اتبعتت لوحة التايمر في شات الروم.');
+    return;
+  }
+
+  if (id === 'vc:delete') {
+    if (!isOwner) {
+      await interaction.reply({
+        content: 'مسح الروم للمالك بس.',
+        ephemeral: true
+      });
+      return;
+    }
+
+    await interaction.reply({
+      content: '🗑️ الروم هتتمسح دلوقتي.',
+      ephemeral: true
+    });
+
+    await removeRoom(guild, settings, channel.id);
+    return;
+  }
+
+  // ---------------- النماذج ----------------
+  if (id === 'vc:rename_modal') {
+    const name = interaction.fields.getTextInputValue('name').trim();
+
+    if (!name) {
+      await interaction.reply({
+        content: 'الاسم فاضي.',
+        ephemeral: true
+      });
+      return;
+    }
+
+    const now = Date.now();
+    const log = (renameLog.get(channel.id) ?? []).filter(
+      (t) => now - t < RENAME_WINDOW_MS
+    );
+
+    if (log.length >= RENAME_LIMIT) {
+      const waitMin = Math.ceil((RENAME_WINDOW_MS - (now - log[0])) / 60_000);
+
+      await interaction.reply({
+        content: `ديسكورد بيسمح بتغيير الاسم مرتين كل 10 دقايق. استنى ${waitMin} دقيقة.`,
+        ephemeral: true
+      });
+      return;
+    }
+
+    log.push(now);
+    renameLog.set(channel.id, log);
+
+    await interaction.deferReply({ ephemeral: true });
+    await channel.setName(name.slice(0, 100));
+    await interaction.editReply('✅ تم تغيير الاسم.');
+
+    await refreshPanel(channel, room);
+    return;
+  }
+
+  if (id === 'vc:limit_modal') {
+    const value = Number.parseInt(
+      interaction.fields.getTextInputValue('limit'),
+      10
+    );
+
+    if (!Number.isInteger(value) || value < 0 || value > 99) {
+      await interaction.reply({
+        content: 'اكتب رقم من 0 لـ 99.',
+        ephemeral: true
+      });
+      return;
+    }
+
+    await interaction.deferReply({ ephemeral: true });
+    await channel.setUserLimit(value);
+    await interaction.editReply(
+      value ? `✅ الحد بقى ${value}.` : '✅ اتشال الحد.'
+    );
+
+    await refreshPanel(channel, room);
+    return;
+  }
+
+  // ---------------- القوائم ----------------
+  if (id === 'vc:quality_pick') {
+    const kbps = Number(interaction.values[0]);
+
+    await channel.setBitrate(kbps * 1000);
+
+    await interaction.update({
+      content: `✅ الجودة بقت ${kbps} kbps.`,
+      components: []
+    });
+
+    await refreshPanel(channel, room);
+    return;
+  }
+
+  if (id === 'vc:permit_pick') {
+    const ids = interaction.values;
+
+    for (const uid of ids) {
+      await channel.permissionOverwrites
+        .edit(uid, {
+          ViewChannel: true,
+          Connect: true,
+          SendMessages: true
+        })
+        .catch(() => {});
+    }
+
+    await interaction.update({
+      content: `✅ اتسمح لـ ${mentionList(ids)}`,
+      components: []
+    });
+    return;
+  }
+
+  if (id === 'vc:block_pick' || id === 'vc:kick_pick') {
+    const blocking = id === 'vc:block_pick';
+    const protectedIds = new Set([
+      room.ownerId,
+      userId,
+      guild.members.me.id
+    ]);
+
+    const ids = interaction.values.filter((uid) => !protectedIds.has(uid));
+
+    for (const uid of ids) {
+      if (blocking) {
+        await channel.permissionOverwrites
+          .edit(uid, { ViewChannel: false, Connect: false })
+          .catch(() => {});
+      }
+
+      await channel.members.get(uid)?.voice.disconnect().catch(() => {});
+    }
+
+    await interaction.update({
+      content: ids.length
+        ? `${blocking ? '⛔ اتمنع' : '🥾 اتطرد'}: ${mentionList(ids)}`
+        : 'مينفعش تعمل كده على المالك أو على نفسك.',
+      components: []
+    });
+    return;
+  }
+
+  if (id === 'vc:partner_pick') {
+    if (!isOwner) return;
+
+    const uid = interaction.values[0];
+    const target = await guild.members.fetch(uid).catch(() => null);
+
+    if (!target || target.user.bot || uid === room.ownerId) {
+      await interaction.update({
+        content: 'مينفعش تختار العضو ده.',
+        components: []
+      });
+      return;
+    }
+
+    if (room.partners.includes(uid)) {
+      room.partners = room.partners.filter((p) => p !== uid);
+      await channel.permissionOverwrites.delete(uid).catch(() => {});
+
+      await interaction.update({
+        content: `تم إزالة <@${uid}> من الشركاء.`,
+        components: []
+      });
+    } else if (room.partners.length >= MAX_PARTNERS) {
+      await interaction.update({
+        content: `أقصى عدد شركاء ${MAX_PARTNERS}.`,
+        components: []
+      });
+      return;
+    } else {
+      room.partners.push(uid);
+      await grantManager(channel, uid);
+
+      await interaction.update({
+        content: `🤝 <@${uid}> بقى شريك في الروم.`,
+        components: []
+      });
+    }
+
+    touch();
+    await flush();
+
+    await refreshPanel(channel, room);
+    return;
+  }
+
+  if (id === 'vc:transfer_pick') {
+    if (!isOwner) return;
+
+    const uid = interaction.values[0];
+    const target = await guild.members.fetch(uid).catch(() => null);
+
+    if (!target || target.user.bot || uid === room.ownerId) {
+      await interaction.update({
+        content: 'مينفعش تختار العضو ده.',
+        components: []
+      });
+      return;
+    }
+
+    const oldOwner = room.ownerId;
+
+    room.ownerId = uid;
+    room.partners = room.partners.filter((p) => p !== uid);
+
+    if (!room.partners.includes(oldOwner)) room.partners.push(oldOwner);
+
+    await grantManager(channel, uid);
+
+    touch();
+    await flush();
+
+    await interaction.update({
+      content: `👑 الملكية انتقلت لـ <@${uid}>، وأنت بقيت شريك.`,
+      components: []
+    });
+
+    await refreshPanel(channel, room);
+  }
+}
