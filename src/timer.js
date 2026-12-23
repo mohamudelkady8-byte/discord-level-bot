@@ -9,7 +9,12 @@ import {
   StringSelectMenuBuilder
 } from 'discord.js';
 import { flush, getGuild, touch } from './store.js';
-import { formatClock, getMember, getStudyRoom } from './helpers.js';
+import {
+  addStudyTime,
+  formatClock,
+  getMember,
+  getStudyRoom
+} from './helpers.js';
 import { THEMES, createTimerImage } from './timerImage.js';
 
 const FOCUS_OPTIONS = [15, 25, 30, 45, 60, 90, 120];
@@ -328,6 +333,8 @@ async function finishRoomTimer(
     creditCurrentPhase(timer, endTime);
   }
 
+  const streakLines = [];
+
   for (const [userId, earnedMs] of Object.entries(
     timer.creditedMs ?? {}
   )) {
@@ -336,6 +343,12 @@ async function finishRoomTimer(
     const member = getMember(settings, userId);
 
     member.studyMs = (member.studyMs ?? 0) + earnedMs;
+
+    const { streakUp, streak } = addStudyTime(member, earnedMs);
+
+    if (streakUp && streak >= 2) {
+      streakLines.push(`🔥 <@${userId}> ستريك **${streak}** أيام متتالية!`);
+    }
 
     if (earnedMs >= 60_000) {
       member.studySessions = (member.studySessions ?? 0) + 1;
@@ -371,6 +384,13 @@ async function finishRoomTimer(
     await channel.send(
       '⏹️ تم إنهاء الجلسة وحفظ وقت المشاركين.'
     ).catch(() => {});
+  }
+
+  if (streakLines.length) {
+    await channel.send({
+      content: streakLines.join('\n'),
+      allowedMentions: { parse: [] }
+    }).catch(() => {});
   }
 }
 
