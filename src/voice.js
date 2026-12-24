@@ -410,38 +410,24 @@ async function createRoom(member, creatorChannel, settings) {
   let channel;
 
   try {
+    // أول حاجة نعمل الروم بأبسط شكل (بتورّث صلاحيات الكاتيجوري)
     channel = await guild.channels.create({
       name: `🎧 روم ${member.displayName}`.slice(0, 100),
       type: ChannelType.GuildVoice,
-      parent: creatorChannel?.parentId ?? undefined,
-      permissionOverwrites: [
-        {
-          id: guild.members.me.id,
-          allow: [
-            P.ViewChannel,
-            P.Connect,
-            P.ManageChannels,
-            P.ManageRoles,
-            P.SendMessages,
-            P.EmbedLinks,
-            P.MoveMembers
-          ]
-        },
-        {
-          id: member.id,
-          allow: [
-            P.ViewChannel,
-            P.Connect,
-            P.Speak,
-            P.Stream,
-            P.SendMessages,
-            P.ReadMessageHistory
-          ]
-        }
-      ]
+      parent: creatorChannel?.parentId ?? undefined
+    });
+
+    // بعدين نضيف صلاحيات صاحب الروم والبوت (لو فشلت الروم تفضل شغالة)
+    await channel.permissionOverwrites.edit(member.id, {
+      ViewChannel: true,
+      Connect: true,
+      Speak: true,
+      SendMessages: true
+    }).catch((err) => {
+      console.error('[level-bot] could not set owner permissions (give the bot Manage Roles):', err.message);
     });
   } catch (err) {
-    console.error('[level-bot] could not create voice room:', err);
+    console.error('[level-bot] could not create voice room (the bot needs Manage Channels in this category):', err);
     await member.voice.setChannel(null).catch(() => {});
     return;
   }
