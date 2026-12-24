@@ -1,5 +1,6 @@
 import {
   ActionRowBuilder,
+  AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
   ChannelType,
@@ -13,6 +14,7 @@ import {
   UserSelectMenuBuilder
 } from 'discord.js';
 import { flush, getGuild, touch } from './store.js';
+import { BANNER_COUNT, createRoomBanner } from './roomBanner.js';
 import { showTimerPanel } from './timer.js';
 
 const P = PermissionFlagsBits;
@@ -40,19 +42,16 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 // رسايل ترحيب متنوعة (بتتختار عشوائي كل مرة)
 const WELCOMES = [
+  (u) => `دخل الأسطورة ${u}، اقعدوا كلكم 🪑`,
   (u) => `يا سلام على الجدعنة، ${u} في الروم 💪`,
-  (u) => `الروم بقت ملكك يا ${u} 👑`,
+  (u) => `${u} وصل... الكل يقف احتراماً 🫡`,
+  (u) => `نوّر الروم صاحب الكلمة ${u} 🌟`,
+  (u) => `الملك ${u} فتح الروم، اتفضلوا 👑`,
+  (u) => `${u} على الخط، ركّزوا يا جماعة 🎧`,
+  (u) => `الروم دي بقت تحت أمر ${u} 🔥`,
+  (u) => `يا مسهّل... ${u} فتح الروم 🚀`,
   (u) => `${u} عمل روم... فين الشاي؟ 🍵`,
-  (u) => `🚪 الباب اتفتح! أهلاً ${u}، رومك جاهز.`,
-  (u) => `🔥 ${u} فتح روم جديد... يا رب جلسة مذاكرة من غير كسل!`,
-  (u) => `☕ جهّز كوباية الشاي يا ${u}، الروم بتاعك جاهز.`,
-  (u) => `📚 الجلسة بدأت! ${u} هو صاحب الروم دلوقتي.`,
-  (u) => `🚀 ${u} وصل والروم اتفتح. يلا بينا نذاكر!`,
-  (u) => `🌙 روم هادي لـ ${u} وأصحابه. بالتوفيق!`,
-  (u) => `🎯 ${u} حاطط هدفه، والروم جاهز للتركيز.`,
-  (u) => `🛠️ ${u}، الروم بتاعك والتحكم كله في إيدك.`,
-  (u) => `✨ مكان جديد وطاقة جديدة! أهلاً ${u}.`,
-  (u) => `💪 ${u} جاهز للشغل، ربنا يوفقكم.`
+  (u) => `نورتوا يا جماعة، ${u} صاحب البيت ☕`
 ];
 
 const TIPS = [
@@ -94,6 +93,38 @@ function getVoice(settings) {
   settings.voice.rooms ??= {};
 
   return settings.voice;
+}
+
+// خلفية جديدة لكل روم (من 30) ومن غير ما تتكرر مرتين ورا بعض
+function nextBanner(voice) {
+  let index;
+
+  do {
+    index = Math.floor(Math.random() * BANNER_COUNT);
+  } while (index === voice.lastBanner && BANNER_COUNT > 1);
+
+  voice.lastBanner = index;
+
+  return index;
+}
+
+// صورة صاحب الروم بالخلفية بتاعة الروم
+async function bannerFile(guild, room) {
+  try {
+    const owner = await guild.members.fetch(room.ownerId);
+
+    const buffer = await createRoomBanner({
+      index: room.banner ?? 0,
+      displayName: owner.displayName,
+      username: owner.user.username,
+      avatarURL: owner.displayAvatarURL({ extension: 'png', size: 256 })
+    });
+
+    return new AttachmentBuilder(buffer, { name: 'owner-banner.png' });
+  } catch (err) {
+    console.error('[level-bot] could not build room banner:', err.message);
+    return null;
+  }
 }
 
 function getRoom(voice, channelId) {
@@ -199,102 +230,23 @@ async function buildPanel(guild, channel, room, state = {}) {
 
   room.tip ??= pick(TIPS);
 
-  const accent = locked ? 0xed4245 : hidden ? 0x9b59b6 : room.color ?? 0x57f287;
-
-  const notice =
-    (ownerPresent
-      ? ''
-      : '⚠️ المالك مش موجود. أي حد جوه الروم يقدر يضغط **مطالبة**.\n') +
-    `*${room.tip}*`;
-
-  const kbps = Math.round(channel.bitrate / 1000);
-  const limitText = channel.userLimit ? String(channel.userLimit) : 'بدون حد';
-
-  const fieldMap = {
-    owner: { name: '👑 المالك', value: `<@${room.ownerId}>`, inline: true },
-    access: {
-      name: '🔐 الدخول',
-      value: locked ? 'مقفول 🔒' : 'مفتوح 🔓',
-      inline: true
-    },
-    view: {
-      name: '👁️ الظهور',
-      value: hidden ? 'مخفي 🙈' : 'ظاهر',
-      inline: true
-    },
-    chat: {
-      name: '💬 الشات',
-      value: chatLocked ? 'مقفول' : 'مفتوح',
-      inline: true
-    },
-    limit: { name: '👥 الحد', value: limitText, inline: true },
-    quality: { name: '🎚️ الجودة', value: `${kbps} kbps`, inline: true }
-  };
-
-  const order = room.fieldOrder ?? FIELD_KEYS;
-  const fields = order.map((key) => fieldMap[key]);
-  const avatar = owner?.displayAvatarURL?.();
-  const guildIcon = guild.iconURL?.({ extension: 'png', size: 256 });
-  const footer = { text: 'Focus and Play • Private Rooms' };
-
-  const embed = new EmbedBuilder().setColor(accent);
-
-  switch (room.design ?? 0) {
-    case 1:
-      embed
-        .setTitle(`✨ ${channel.name}`)
-        .setThumbnail(avatar ?? null)
-        .setDescription(notice)
-        .addFields(fields)
-        .setFooter(footer);
-      break;
-
-    case 2:
-      embed
-        .setDescription(
-          `### 🎧 ${channel.name}\n` +
-          `👑 <@${room.ownerId}> • ${locked ? '🔒' : '🔓'} • ` +
-          `👥 ${limitText} • 🎚️ ${kbps} kbps\n\n${notice}`
-        )
-        .setFooter(footer);
-      break;
-
-    case 3:
-      embed
-        .setTitle(`🌙 ${channel.name}`)
-        .setDescription(`> ${notice.replace(/\n/g, '\n> ')}`)
-        .addFields(fields)
-        .setTimestamp();
-      break;
-
-    case 4:
-      embed
-        .setAuthor({ name: 'روم مؤقتة', iconURL: guildIcon ?? avatar })
-        .setTitle(channel.name)
-        .setThumbnail(guildIcon ?? avatar ?? null)
-        .setDescription(notice)
-        .addFields([...fields].reverse())
-        .setFooter(footer);
-      break;
-
-    default:
-      embed
-        .setAuthor({
-          name: owner?.displayName ?? 'Room owner',
-          iconURL: avatar
-        })
-        .setTitle(`🎧 ${channel.name}`)
-        .setDescription(notice)
-        .addFields(fields)
-        .setFooter(footer);
-  }
+  let description = `**صاحب الروم:** <@${room.ownerId}>`;
 
   if (room.partners.length) {
-    embed.addFields({
-      name: '🤝 الشركاء',
-      value: room.partners.map((id) => `<@${id}>`).join(' ')
-    });
+    description += `\n**الشركاء:** ${room.partners.map((id) => `<@${id}>`).join(' ')}`;
   }
+
+  if (!ownerPresent) {
+    description += '\n⚠️ صاحب الروم مش موجود، اضغط **مطالبة**.';
+  }
+
+  const embed = new EmbedBuilder()
+    .setColor(0x3b82f6)
+    .setTitle(`${channel.name} 🎵`)
+    .setDescription(description)
+    .setFooter({ text: 'Focus and Play' });
+
+  embed.setImage('attachment://owner-banner.png');
 
   const buttons = {
     lock: button(
@@ -337,7 +289,7 @@ async function buildPanel(guild, channel, room, state = {}) {
   return { embeds: [embed], components: rows };
 }
 
-async function refreshPanel(channel, room, state) {
+async function refreshPanel(channel, room, state, newBanner = false) {
   if (!room.panelMessageId) return;
 
   // كاش الصلاحيات بيتأخر ثواني بعد التعديل، فبنستنى شوية
@@ -349,9 +301,18 @@ async function refreshPanel(channel, room, state) {
 
   if (!message) return;
 
-  await message
-    .edit(await buildPanel(channel.guild, channel, room, state))
-    .catch(() => {});
+  const payload = await buildPanel(channel.guild, channel, room, state);
+
+  if (newBanner) {
+    const file = await bannerFile(channel.guild, room);
+
+    if (file) {
+      payload.files = [file];
+      payload.attachments = [];
+    }
+  }
+
+  await message.edit(payload).catch(() => {});
 }
 
 // ---------------------------------------------------------------------
@@ -412,7 +373,7 @@ async function createRoom(member, creatorChannel, settings) {
   try {
     // أول حاجة نعمل الروم بأبسط شكل (بتورّث صلاحيات الكاتيجوري)
     channel = await guild.channels.create({
-      name: `🎧 روم ${member.displayName}`.slice(0, 100),
+      name: `روم ${member.displayName}`.slice(0, 100),
       type: ChannelType.GuildVoice,
       parent: creatorChannel?.parentId ?? undefined
     });
@@ -439,6 +400,7 @@ async function createRoom(member, creatorChannel, settings) {
     panelMessageId: null,
     color: pick(PALETTE),
     tip: pick(TIPS),
+    banner: nextBanner(voice),
     layout: Math.floor(Math.random() * LAYOUTS.length),
     design: Math.floor(Math.random() * DESIGN_COUNT),
     fieldOrder: shuffle(FIELD_KEYS)
@@ -458,9 +420,12 @@ async function createRoom(member, creatorChannel, settings) {
 
   const panel = await buildPanel(guild, channel, room);
 
+  const file = await bannerFile(guild, room);
+
   const message = await channel.send({
     content: pick(WELCOMES)(`<@${member.id}>`),
-    ...panel
+    ...panel,
+    files: file ? [file] : []
   }).catch(() => null);
 
   if (message) {
@@ -662,7 +627,7 @@ async function runVoiceAction(interaction, id) {
       ephemeral: true
     });
 
-    await refreshPanel(channel, room);
+    await refreshPanel(channel, room, undefined, true);
     return;
   }
 
@@ -1051,6 +1016,6 @@ async function runVoiceAction(interaction, id) {
       components: []
     });
 
-    await refreshPanel(channel, room);
+    await refreshPanel(channel, room, undefined, true);
   }
 }
