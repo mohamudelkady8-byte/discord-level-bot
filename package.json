@@ -11,9 +11,10 @@
   "engines": {
     "node": ">=20"
   },
-  "dependencies": {
+    "dependencies": {
     "discord.js": "^14.16.3",
-    "@napi-rs/canvas": "^0.1.80"
+    "@napi-rs/canvas": "^0.1.80",
+    "@napi-rs/canvas-linux-x64-gnu": "^0.1.80"
   },
   "license": "MIT"
 }
