@@ -14,6 +14,16 @@ import {
   weeklyStudyMs
 } from './helpers.js';
 import { buildProfile } from './profile.js';
+import { rateLimit } from './rateLimit.js';
+import { LEVEL_UP_BONUS, MESSAGE_COINS, addCoins } from './economy.js';
+import {
+  extraCommands,
+  handleExtraCommand,
+  hookExtras,
+  openRoleShopFromMessage,
+  openShopFromMessage,
+  openTodoFromMessage
+} from './extras.js';
 import {
   handleInteraction as handleStudyInteraction,
   resumeTimers as resumeStudyTimers,
@@ -31,6 +41,7 @@ export { levelOf, xpForLevel } from './helpers.js';
 export { onVoiceStateUpdate } from './voice.js';
 
 export const commands = [
+  ...extraCommands,
   new SlashCommandBuilder()
     .setName('rank')
     .setDescription('Your level, or someone else\'s')
@@ -100,6 +111,18 @@ const COOLDOWN_MS = 60_000;
 
 // أزرار الرومات الصوتية بتبدأ بـ vc: وأزرار التايمر بتبدأ بـ study:
 export async function handleInteraction(interaction) {
+  if (interaction.customId?.startsWith('study:')) {
+    const wait = rateLimit(`btn:${interaction.user.id}`, 4, 3_000);
+
+    if (wait) {
+      await interaction.reply({
+        content: '⏳ براحة شوية، جرّب بعد ثواني.',
+        ephemeral: true
+      }).catch(() => {});
+      return;
+    }
+  }
+
   await handleStudyInteraction(interaction);
 }
 
@@ -119,6 +142,18 @@ function hookVoiceRooms(client) {
   client.on('voiceStateUpdate', onVoiceStateUpdate);
 
   client.on('interactionCreate', (interaction) => {
+    if (interaction.customId?.startsWith('vc:')) {
+      const wait = rateLimit(`vc:${interaction.user.id}`, 5, 5_000);
+
+      if (wait) {
+        interaction.reply({
+          content: '⏳ براحة شوية، جرّب بعد ثواني.',
+          ephemeral: true
+        }).catch(() => {});
+        return;
+      }
+    }
+
     handleVoiceInteraction(interaction).catch((err) => {
       console.error('[level-bot] voice interaction error:', err);
     });
@@ -127,6 +162,7 @@ function hookVoiceRooms(client) {
 
 export async function resumeTimers(client) {
   hookVoiceRooms(client);
+  hookExtras(client);
   await resumeStudyTimers(client);
   await resumeVoiceRooms(client);
 }
@@ -172,6 +208,24 @@ function buildStudyBoard(settings, viewerId, period) {
     });
 }
 
+// بيرجّع true لو العضو بيكرر الأمر بسرعة (ومن غير ما نرد عليه كل مرة)
+async function throttled(message, name, perUser, perGuild = [10, 10_000]) {
+  const userId = message.author.id;
+
+  const wait =
+    rateLimit(`${name}:u:${userId}`, ...perUser) ||
+    rateLimit(`${name}:g:${message.guild.id}`, ...perGuild);
+
+  if (!wait) return false;
+
+  // علامة ⏳ مرة كل 10 ثواني بس، عشان التنبيه نفسه ما يبقاش سبام
+  if (!rateLimit(`notice:${userId}`, 1, 10_000)) {
+    await message.react('⏳').catch(() => {});
+  }
+
+  return true;
+}
+
 export async function onMessage(message) {
   if (!message.guild || message.author.bot) return;
 
@@ -186,6 +240,8 @@ export async function onMessage(message) {
       ? message.mentions.members?.get(mentioned.id) ?? null
       : message.member;
 
+    if (await throttled(message, 'profile', [1, 8_000], [8, 10_000])) return;
+
     const payload = await buildProfile(settings, targetUser, targetMember);
 
     await message.reply(payload);
@@ -193,6 +249,8 @@ export async function onMessage(message) {
   }
 
   if (content === 'ليدر') {
+    if (await throttled(message, 'board', [1, 10_000])) return;
+
     await message.reply({
       embeds: [buildStudyBoard(settings, message.author.id, 'week')],
       allowedMentions: { repliedUser: false }
@@ -200,7 +258,30 @@ export async function onMessage(message) {
     return;
   }
 
+  if (content === 'متجر' || content === 'شوب') {
+    if (await throttled(message, 'shop', [1, 10_000])) return;
+
+    await openShopFromMessage(message, settings);
+    return;
+  }
+
+  if (content === 'رولات' || content === 'الرولات') {
+    if (await throttled(message, 'roleshop', [1, 10_000])) return;
+
+    await openRoleShopFromMessage(message, settings);
+    return;
+  }
+
+  if (content === 'مهام') {
+    if (await throttled(message, 'todo', [1, 5_000])) return;
+
+    await openTodoFromMessage(message, settings);
+    return;
+  }
+
   if (content === 'تايمر') {
+    if (await throttled(message, 'timer', [1, 5_000])) return;
+
     await showTimerPanel(message);
     return;
   }
@@ -222,6 +303,7 @@ export async function onMessage(message) {
   const before = levelOf(member.xp).level;
 
   member.xp += 15 + Math.floor(Math.random() * 11);
+  addCoins(member, MESSAGE_COINS);
   member.last = now;
 
   touch();
@@ -229,6 +311,8 @@ export async function onMessage(message) {
   const after = levelOf(member.xp).level;
 
   if (after > before) {
+    addCoins(member, LEVEL_UP_BONUS * (after - before));
+
     const channel =
       (settings.channelId &&
         message.guild.channels.cache.get(settings.channelId)) ||
@@ -241,6 +325,21 @@ export async function onMessage(message) {
 }
 
 export async function handleCommand(interaction) {
+  const cooldownMs = interaction.commandName === 'rank' ? 8_000 : 3_000;
+  const wait = rateLimit(
+    `cmd:${interaction.commandName}:${interaction.user.id}`,
+    1,
+    cooldownMs
+  );
+
+  if (wait) {
+    await interaction.reply({
+      content: `⏳ استنى ${wait} ثواني وجرّب تاني.`,
+      ephemeral: true
+    }).catch(() => {});
+    return;
+  }
+
   const settings = await getGuild(interaction.guildId);
 
   settings.ignored ??= [];
@@ -267,6 +366,8 @@ export async function handleCommand(interaction) {
     });
     return;
   }
+
+  if (await handleExtraCommand(interaction, settings)) return;
 
   if (interaction.commandName === 'voice') {
     await handleVoiceCommand(interaction, settings);
