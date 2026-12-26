@@ -1,5 +1,9 @@
 import { AttachmentBuilder } from 'discord.js';
-import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { createCanvas } from '@napi-rs/canvas';
+import { cachedImage } from './imageCache.js';
+import { renderBackground } from './roomBanner.js';
+import { getTheme, rgba } from './profileThemes.js';
+import { examProfileLabel, nextExam, todoStats } from './studyData.js';
 import {
   getMember,
   getRank,
@@ -138,6 +142,40 @@ function drawCheck(ctx, x, y, s, color) {
   ctx.stroke();
 }
 
+function drawCoin(ctx, x, y, s) {
+  const g = ctx.createLinearGradient(x - s, y - s, x + s, y + s);
+
+  g.addColorStop(0, '#fde047');
+  g.addColorStop(1, '#f59e0b');
+
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, s, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(146,64,14,0.55)';
+  ctx.lineWidth = Math.max(1.5, s * 0.14);
+  ctx.beginPath();
+  ctx.arc(x, y, s * 0.68, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(146,64,14,0.7)';
+  ctx.fillRect(x - s * 0.1, y - s * 0.38, s * 0.2, s * 0.76);
+}
+
+function drawCalendar(ctx, x, y, s, color) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(2, s * 0.16);
+  roundedRect(ctx, x - s, y - s * 0.85, s * 2, s * 1.9, s * 0.3);
+  ctx.stroke();
+
+  ctx.fillStyle = color;
+  ctx.fillRect(x - s, y - s * 0.4, s * 2, s * 0.2);
+  ctx.fillRect(x - s * 0.5, y - s * 1.1, s * 0.2, s * 0.5);
+  ctx.fillRect(x + s * 0.3, y - s * 1.1, s * 0.2, s * 0.5);
+  ctx.fillRect(x - s * 0.45, y + s * 0.1, s * 0.35, s * 0.3);
+}
+
 function drawChevrons(ctx, x, y, s, color) {
   ctx.strokeStyle = color;
   ctx.lineWidth = Math.max(2, s * 0.22);
@@ -242,17 +280,17 @@ function glassBox(ctx, x, y, w, h, radius = 22) {
   ctx.stroke();
 }
 
-function drawBadge(ctx, cx, cy, icon, unlocked) {
+function drawBadge(ctx, cx, cy, icon, unlocked, theme) {
   const r = 28;
 
   if (unlocked) {
     ctx.save();
-    ctx.shadowColor = 'rgba(192,132,252,0.9)';
+    ctx.shadowColor = `rgba(${theme.glow},0.9)`;
     ctx.shadowBlur = 18;
 
     const fill = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
-    fill.addColorStop(0, '#c084fc');
-    fill.addColorStop(1, '#6d28d9');
+    fill.addColorStop(0, theme.badge[0]);
+    fill.addColorStop(1, theme.badge[1]);
 
     ctx.fillStyle = fill;
     ctx.beginPath();
@@ -290,16 +328,22 @@ async function createRankCard({
   needed,
   streak,
   best,
-  weekMs
+  weekMs,
+  theme,
+  coins,
+  examLabel,
+  tasks,
+  scale,
+  attachmentName
 }) {
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext('2d');
 
   const cardGradient = ctx.createLinearGradient(0, 0, 0, H);
-  cardGradient.addColorStop(0, '#7c3aed');
-  cardGradient.addColorStop(0.35, '#5b21b6');
-  cardGradient.addColorStop(0.7, '#2e1065');
-  cardGradient.addColorStop(1, '#12062b');
+  cardGradient.addColorStop(0, theme.card[0]);
+  cardGradient.addColorStop(0.35, theme.card[1]);
+  cardGradient.addColorStop(0.7, theme.card[2]);
+  cardGradient.addColorStop(1, theme.card[3]);
 
   // الخلفية + موجات خفيفة
   ctx.save();
@@ -336,9 +380,17 @@ async function createRankCard({
 
   let drewBanner = false;
 
-  if (bannerURL) {
+  if (theme.banner) {
+    const bg = renderBackground(theme.banner.style, theme.banner.pal, 11);
+    const fit = Math.max(bw / bg.width, bh / bg.height);
+    const dw = bg.width * fit;
+    const dh = bg.height * fit;
+
+    ctx.drawImage(bg, bx + (bw - dw) / 2, by + (bh - dh) / 2, dw, dh);
+    drewBanner = true;
+  } else if (bannerURL) {
     try {
-      const banner = await loadImage(bannerURL);
+      const banner = await cachedImage(bannerURL);
       const scale = Math.max(bw / banner.width, bh / banner.height);
       const dw = banner.width * scale;
       const dh = banner.height * scale;
@@ -357,8 +409,8 @@ async function createRankCard({
   }
 
   const fade = ctx.createLinearGradient(0, by + bh - 110, 0, by + bh);
-  fade.addColorStop(0, 'rgba(46,16,101,0)');
-  fade.addColorStop(1, 'rgba(46,16,101,0.55)');
+  fade.addColorStop(0, rgba(theme.card[2], 0));
+  fade.addColorStop(1, rgba(theme.card[2], 0.55));
   ctx.fillStyle = fade;
   ctx.fillRect(bx, by + bh - 110, bw, 110);
 
@@ -379,7 +431,7 @@ async function createRankCard({
   ctx.fill();
 
   try {
-    const avatar = await loadImage(avatarURL);
+    const avatar = await cachedImage(avatarURL);
 
     ctx.save();
     ctx.beginPath();
@@ -389,18 +441,18 @@ async function createRankCard({
     ctx.drawImage(avatar, ax - 96, ay - 96, 192, 192);
     ctx.restore();
   } catch {
-    ctx.fillStyle = '#7c3aed';
+    ctx.fillStyle = theme.card[0];
     ctx.beginPath();
     ctx.arc(ax, ay, 96, 0, Math.PI * 2);
     ctx.fill();
   }
 
   const ring = ctx.createLinearGradient(ax - 100, ay - 100, ax + 100, ay + 100);
-  ring.addColorStop(0, '#e9d5ff');
-  ring.addColorStop(1, '#8b5cf6');
+  ring.addColorStop(0, theme.ring[0]);
+  ring.addColorStop(1, theme.ring[1]);
 
   ctx.save();
-  ctx.shadowColor = 'rgba(167,139,250,0.8)';
+  ctx.shadowColor = `rgba(${theme.glow},0.8)`;
   ctx.shadowBlur = 16;
   ctx.strokeStyle = ring;
   ctx.lineWidth = 7;
@@ -414,7 +466,7 @@ async function createRankCard({
     ? `${streak} DAY STREAK`
     : 'NO STREAK YET';
 
-  pill(
+  const streakWidth = pill(
     ctx,
     290,
     256,
@@ -422,6 +474,34 @@ async function createRankCard({
     streakText,
     (ix, iy) => drawFlame(ctx, ix, iy, 13, streak > 0 ? '#fb923c' : '#6b7280'),
     { font: 21 }
+  );
+
+  if (examLabel) {
+    pill(
+      ctx,
+      290 + streakWidth + 12,
+      256,
+      50,
+      examLabel,
+      (ix, iy) => drawCalendar(ctx, ix, iy, 12, theme.accent),
+      { font: 20 }
+    );
+  }
+
+  // العملات
+  pill(
+    ctx,
+    W - 44,
+    44,
+    46,
+    Number(coins ?? 0).toLocaleString('en-US'),
+    (ix, iy) => drawCoin(ctx, ix, iy, 12),
+    {
+      alignRight: true,
+      font: 22,
+      stroke: 'rgba(250,204,21,0.5)',
+      color: '#fde68a'
+    }
   );
 
   // الاسم
@@ -443,7 +523,7 @@ async function createRankCard({
   ctx.fillText(mainName, 290, 372);
 
   if (subName) {
-    ctx.fillStyle = '#c4b5fd';
+    ctx.fillStyle = theme.accent;
     ctx.font = '24px sans-serif';
     ctx.fillText(subName.slice(0, 28), 290, 406);
   }
@@ -466,14 +546,14 @@ async function createRankCard({
   );
 
   // إحصائيات المذاكرة
-  ctx.fillStyle = '#a78bfa';
+  ctx.fillStyle = theme.label;
   ctx.font = 'bold 20px sans-serif';
   ctx.fillText('STUDY STATS', 44, 478);
 
   const tiles = [
-    { label: 'MESSAGES', value: String(member.messages ?? 0), icon: drawChat },
+    { label: 'TASKS TODAY', value: `${tasks.done}/${tasks.total}`, icon: drawCheck },
     { label: 'TOTAL STUDY', value: shortTime(member.studyMs), icon: drawClock },
-    { label: 'SESSIONS', value: String(member.studySessions ?? 0), icon: drawCheck }
+    { label: 'SESSIONS', value: String(member.studySessions ?? 0), icon: drawStar }
   ];
 
   const tileW = 257;
@@ -484,9 +564,9 @@ async function createRankCard({
 
     glassBox(ctx, tx, 494, tileW, 96);
 
-    tile.icon(ctx, tx + 34, 524, 12, '#c4b5fd');
+    tile.icon(ctx, tx + 34, 524, 12, theme.accent);
 
-    ctx.fillStyle = '#c4b5fd';
+    ctx.fillStyle = theme.accent;
     ctx.font = 'bold 18px sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(tile.label, tx + 58, 530);
@@ -497,9 +577,9 @@ async function createRankCard({
   });
 
   // الليفل
-  drawChevrons(ctx, 56, 640, 11, '#c4b5fd');
+  drawChevrons(ctx, 56, 640, 11, theme.accent);
 
-  ctx.fillStyle = '#c4b5fd';
+  ctx.fillStyle = theme.accent;
   ctx.font = 'bold 20px sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText('LEVEL', 80, 650);
@@ -512,7 +592,7 @@ async function createRankCard({
   ctx.fillText(`${into} / ${needed} XP`, 200, 696);
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#c4b5fd';
+  ctx.fillStyle = theme.accent;
   ctx.font = '22px sans-serif';
   ctx.fillText(`${Math.max(0, needed - into)} XP to level ${level + 1}`, W - 44, 696);
 
@@ -525,13 +605,13 @@ async function createRankCard({
   ctx.fill();
 
   const barFill = ctx.createLinearGradient(barX, 0, barX + barW, 0);
-  barFill.addColorStop(0, '#a78bfa');
-  barFill.addColorStop(1, '#f0abfc');
+  barFill.addColorStop(0, theme.bar[0]);
+  barFill.addColorStop(1, theme.bar[1]);
 
   const filled = Math.max(16, barW * progress);
 
   ctx.save();
-  ctx.shadowColor = 'rgba(192,132,252,0.8)';
+  ctx.shadowColor = `rgba(${theme.glow},0.8)`;
   ctx.shadowBlur = 14;
   ctx.fillStyle = barFill;
   roundedRect(ctx, barX, 712, filled, 16, 8);
@@ -542,7 +622,7 @@ async function createRankCard({
   glassBox(ctx, 44, 764, 380, 120);
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#c4b5fd';
+  ctx.fillStyle = theme.accent;
   ctx.font = 'bold 18px sans-serif';
   ctx.fillText('BADGES', 64, 796);
 
@@ -554,7 +634,7 @@ async function createRankCard({
   ];
 
   badges.forEach((badge, i) => {
-    drawBadge(ctx, 94 + i * 84, 842, badge.icon, badge.unlocked);
+    drawBadge(ctx, 94 + i * 84, 842, badge.icon, badge.unlocked, theme);
   });
 
   // الرانك والـ XP
@@ -567,52 +647,100 @@ async function createRankCard({
   ctx.lineTo(832, 824);
   ctx.stroke();
 
-  drawTrophy(ctx, 478, 796, 12, '#c4b5fd');
-  drawBolt(ctx, 478, 854, 12, '#c4b5fd');
+  drawTrophy(ctx, 478, 796, 12, theme.accent);
+  drawBolt(ctx, 478, 854, 12, theme.accent);
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#c4b5fd';
+  ctx.fillStyle = theme.accent;
   ctx.font = 'bold 18px sans-serif';
   ctx.fillText('RANK', 504, 803);
   ctx.fillText('TOTAL XP', 504, 861);
 
+  const rankText = rank ? `#${rank.toLocaleString('en-US')}` : '-';
+
   ctx.textAlign = 'right';
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 30px sans-serif';
-  ctx.fillText(rank ? `#${rank.toLocaleString('en-US')}` : '-', 832, 808);
+
+  // عرض رقم الرانك بيتقاس الأول عشان "of N" يتحرك قبله بمسافة
+  const rankWidth = ctx.measureText(rankText).width;
+
+  ctx.fillText(rankText, 832, 808);
   ctx.fillText(Number(member.xp ?? 0).toLocaleString('en-US'), 832, 866);
 
-  ctx.textAlign = 'left';
+  const ofText = `of ${total.toLocaleString('en-US')}`;
+  const ofRight = 832 - rankWidth - 14;
+
   ctx.font = '17px sans-serif';
-  ctx.fillStyle = 'rgba(196,181,253,0.7)';
-  ctx.fillText(`of ${total}`, 580, 803);
+  const ofLeft = ofRight - ctx.measureText(ofText).width;
+
+  ctx.font = 'bold 18px sans-serif';
+  const labelEnd = 504 + ctx.measureText('RANK').width + 14;
+
+  // لو الأرقام كبيرة ومفيش مكان، بنشيل "of N" بدل ما يتخبط في كلمة RANK
+  if (ofLeft >= labelEnd) {
+    ctx.textAlign = 'right';
+    ctx.font = '17px sans-serif';
+    ctx.fillStyle = rgba(theme.accent, 0.7);
+    ctx.fillText(ofText, ofRight, 803);
+  }
 
   ctx.restore();
 
   // إطار خارجي مضيء
   const border = ctx.createLinearGradient(0, 0, W, H);
-  border.addColorStop(0, '#c084fc');
-  border.addColorStop(1, '#6d28d9');
+  border.addColorStop(0, theme.border[0]);
+  border.addColorStop(1, theme.border[1]);
 
   ctx.strokeStyle = border;
   ctx.lineWidth = 4;
   roundedRect(ctx, 2, 2, W - 4, H - 4, 43);
   ctx.stroke();
 
+  let output = canvas;
+
+  if (scale && scale !== 1) {
+    output = createCanvas(Math.round(W * scale), Math.round(H * scale));
+    output.getContext('2d').drawImage(canvas, 0, 0, output.width, output.height);
+  }
+
   return new AttachmentBuilder(
-    await canvas.encode('png'),
-    { name: 'focus-and-play-profile.png' }
+    await output.encode('png'),
+    { name: attachmentName ?? 'focus-and-play-profile.png' }
   );
 }
 
-export async function buildProfile(settings, user, guildMember) {
+// كاش لرابط البانر: ريكوست واحد لكل عضو كل 10 دقايق بدل ريكوست مع كل بروف
+const BANNER_TTL_MS = 10 * 60_000;
+const BANNER_MAX = 500;
+const bannerCache = new Map();
+
+async function getBannerURL(user) {
+  const hit = bannerCache.get(user.id);
+
+  if (hit && Date.now() - hit.at < BANNER_TTL_MS) return hit.url;
+
+  const full = await user.fetch().catch(() => null);
+
+  if (!full) return user.bannerURL?.({ extension: 'png', size: 1024 }) ?? null;
+
+  const url = full.bannerURL?.({ extension: 'png', size: 1024 }) ?? null;
+
+  bannerCache.set(user.id, { url, at: Date.now() });
+
+  while (bannerCache.size > BANNER_MAX) {
+    bannerCache.delete(bannerCache.keys().next().value);
+  }
+
+  return url;
+}
+
+export async function renderProfile(settings, user, guildMember, options = {}) {
   const member = getMember(settings, user.id);
   const { level, into, needed } = levelOf(member.xp);
   const { rank, total } = getRank(settings, user.id);
   const { streak, best } = getStreak(member);
-
-  // بنجيب بيانات المستخدم كاملة عشان البانر
-  const fullUser = await user.fetch().catch(() => user);
+  const theme = getTheme(options.themeId ?? member.theme);
 
   const displayName =
     guildMember?.displayName ?? user.globalName ?? user.username;
@@ -622,9 +750,10 @@ export async function buildProfile(settings, user, guildMember) {
     size: 256
   });
 
-  const bannerURL = fullUser.bannerURL?.({ extension: 'png', size: 1024 }) ?? null;
+  // البانر بتاع ديسكورد مطلوب بس مع الثيم الأساسي
+  const bannerURL = theme.banner ? null : await getBannerURL(user);
 
-  const card = await createRankCard({
+  return createRankCard({
     displayName,
     username: user.username,
     userId: user.id,
@@ -638,8 +767,16 @@ export async function buildProfile(settings, user, guildMember) {
     needed,
     streak,
     best,
-    weekMs: weeklyStudyMs(member)
+    weekMs: weeklyStudyMs(member),
+    theme,
+    coins: member.coins ?? 0,
+    examLabel: examProfileLabel(nextExam(member)),
+    tasks: todoStats(member),
+    scale: options.scale,
+    attachmentName: options.attachmentName
   });
+}
 
-  return { files: [card] };
+export async function buildProfile(settings, user, guildMember) {
+  return { files: [await renderProfile(settings, user, guildMember)] };
 }
