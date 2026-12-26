@@ -30,6 +30,13 @@ export function getMember(settings, userId) {
   member.streak ??= 0;
   member.bestStreak ??= 0;
   member.lastStreakDay ??= null;
+  member.coins ??= 0;
+  member.theme ??= 'galaxy';
+  member.themes ??= ['galaxy'];
+  member.exams ??= [];
+  member.todos ??= [];
+  member.taskCoins ??= { day: null, n: 0 };
+  member.ownedRoles ??= [];
 
   return member;
 }
@@ -114,7 +121,7 @@ export function dayKey(ms = Date.now()) {
   return new Date(ms).toLocaleDateString('en-CA', { timeZone: TIMEZONE });
 }
 
-function shiftDay(key, delta) {
+export function shiftDay(key, delta) {
   const date = new Date(`${key}T12:00:00Z`);
 
   date.setUTCDate(date.getUTCDate() + delta);
