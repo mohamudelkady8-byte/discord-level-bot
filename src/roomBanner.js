@@ -1,4 +1,5 @@
-import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { createCanvas } from '@napi-rs/canvas';
+import { cachedImage } from './imageCache.js';
 import { roundedRect, seeded } from './helpers.js';
 
 // 30 خلفية = 10 أشكال × 3 ألوان لكل شكل
@@ -7,7 +8,7 @@ export const BANNER_COUNT = 30;
 const W = 900;
 const H = 300;
 
-const PALETTES = [
+export const PALETTES = [
   { c: ['#0b0830', '#2e1a78', '#7c3aed'], a: '#c4b5fd', rgb: '167,139,250' },
   { c: ['#021a2b', '#06485f', '#14b8c6'], a: '#67e8f9', rgb: '34,211,238' },
   { c: ['#2a0b2e', '#a3224f', '#fb923c'], a: '#fdba74', rgb: '251,146,60' },
@@ -348,6 +349,23 @@ const STYLES = [
   }
 ];
 
+// بيرسم الخلفية بس (من غير صورة أو اسم) علشان البروفايل يستخدمها
+const backgroundCache = new Map();
+
+export function renderBackground(style, pal, seed = 1) {
+  const key = `${style}-${pal}-${seed}`;
+
+  if (backgroundCache.has(key)) return backgroundCache.get(key);
+
+  const canvas = createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+
+  STYLES[style](ctx, PALETTES[pal], seeded(seed));
+  backgroundCache.set(key, canvas);
+
+  return canvas;
+}
+
 function pickPalette(index) {
   const style = index % STYLES.length;
   const pal = (index + 3 * Math.floor(index / STYLES.length)) % PALETTES.length;
@@ -385,7 +403,7 @@ export async function createRoomBanner({ index, displayName, username, avatarURL
   const ay = 150;
 
   try {
-    const avatar = await loadImage(avatarURL);
+    const avatar = await cachedImage(avatarURL);
 
     ctx.save();
     ctx.beginPath();
