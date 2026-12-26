@@ -9,6 +9,7 @@ import {
   StringSelectMenuBuilder
 } from 'discord.js';
 import { flush, getGuild, touch } from './store.js';
+import { addCoins, streakBonus, studyCoins } from './economy.js';
 import {
   addStudyTime,
   formatClock,
@@ -346,8 +347,15 @@ async function finishRoomTimer(
 
     const { streakUp, streak } = addStudyTime(member, earnedMs);
 
-    if (streakUp && streak >= 2) {
-      streakLines.push(`🔥 <@${userId}> ستريك **${streak}** أيام متتالية!`);
+    const coins = studyCoins(earnedMs) + (streakUp ? streakBonus(streak) : 0);
+
+    if (coins > 0) addCoins(member, coins);
+
+    if (coins > 0 || (streakUp && streak >= 2)) {
+      streakLines.push(
+        `🪙 <@${userId}> **+${coins}**` +
+        (streakUp && streak >= 2 ? ` • 🔥 ستريك ${streak} أيام` : '')
+      );
     }
 
     if (earnedMs >= 60_000) {
