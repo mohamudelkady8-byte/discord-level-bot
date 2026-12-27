@@ -12,6 +12,9 @@ import { THEMES, getTheme } from './profileThemes.js';
 import { renderProfile } from './profile.js';
 import { rateLimit } from './rateLimit.js';
 
+// ديسكورد بيسمح بـ 25 اختيار بس في القايمة الواحدة
+const PAGE_SIZE = 25;
+
 export const shopCommand = new SlashCommandBuilder()
   .setName('shop')
   .setDescription('Buy profile themes with coins');
@@ -27,6 +30,11 @@ export async function buildShop(settings, user, guildMember, selectedId) {
   const owned = member.themes.includes(selected.id);
   const active = member.theme === selected.id;
   const coins = member.coins ?? 0;
+
+  const pages = Math.ceil(THEMES.length / PAGE_SIZE);
+  const page = Math.floor(THEMES.indexOf(selected) / PAGE_SIZE);
+  const pageThemes = THEMES.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const firstOf = (p) => THEMES[Math.max(0, Math.min(pages - 1, p)) * PAGE_SIZE].id;
 
   const preview = await renderProfile(settings, user, guildMember, {
     themeId: selected.id,
@@ -52,14 +60,14 @@ export async function buildShop(settings, user, guildMember, selectedId) {
     )
     .setImage('attachment://preview.png')
     .setFooter({
-      text: 'اختار خلفية من القايمة وشوفها على بروفايلك قبل ما تشتري • العملات من المذاكرة والمهام'
+      text: `صفحة ${page + 1} من ${pages} • العملات من المذاكرة والمهام`
     });
 
   const menu = new StringSelectMenuBuilder()
     .setCustomId(`shop:pick:${user.id}`)
     .setPlaceholder('اختار خلفية')
     .addOptions(
-      THEMES.map((theme) => ({
+      pageThemes.map((theme) => ({
         label: theme.name,
         description: member.themes.includes(theme.id)
           ? (member.theme === theme.id ? 'مفعّلة' : 'معاك')
@@ -87,9 +95,22 @@ export async function buildShop(settings, user, guildMember, selectedId) {
       .setStyle(ButtonStyle.Secondary)
   );
 
+  const nav = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`shop:prev:${user.id}:${firstOf(page - 1)}`)
+      .setLabel('◀ السابق')
+      .setStyle(ButtonStyle.Secondary)
+      .setDisabled(page === 0),
+    new ButtonBuilder()
+      .setCustomId(`shop:next:${user.id}:${firstOf(page + 1)}`)
+      .setLabel('التالي ▶')
+      .setStyle(ButtonStyle.Secondary)
+      .setDisabled(page === pages - 1)
+  );
+
   return {
     embeds: [embed],
-    components: [new ActionRowBuilder().addComponents(menu), buttons],
+    components: [new ActionRowBuilder().addComponents(menu), buttons, nav],
     files: [preview],
     attachments: []
   };
