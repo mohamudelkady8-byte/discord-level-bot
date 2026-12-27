@@ -4,10 +4,11 @@ import {
   handleRoleShopInteraction,
   roleShopCommand
 } from './roleShop.js';
+import { handlePanelCommand, handlePanelInteraction, panelCommand } from './panel.js';
 import { handleShopInteraction, openShopFromCommand, shopCommand } from './shop.js';
 import { handleTodoCommand, handleTodoInteraction, todoCommand } from './todo.js';
 
-export const extraCommands = [shopCommand, roleShopCommand, examCommand, todoCommand];
+export const extraCommands = [shopCommand, roleShopCommand, examCommand, todoCommand, panelCommand];
 
 export { openShopFromMessage } from './shop.js';
 export { openTodoFromMessage } from './todo.js';
@@ -27,6 +28,9 @@ export async function handleExtraCommand(interaction, settings) {
       return true;
     case 'todo':
       await handleTodoCommand(interaction, settings);
+      return true;
+    case 'panel':
+      await handlePanelCommand(interaction);
       return true;
     default:
       return false;
@@ -51,6 +55,7 @@ export function hookExtras(client) {
       if (id.startsWith('shop:')) await handleShopInteraction(interaction);
       else if (id.startsWith('todo:')) await handleTodoInteraction(interaction);
       else if (id.startsWith('rshop:')) await handleRoleShopInteraction(interaction);
+      else if (id.startsWith('panel:')) await handlePanelInteraction(interaction);
     } catch (err) {
       console.error('[level-bot] extras interaction error:', err);
 
