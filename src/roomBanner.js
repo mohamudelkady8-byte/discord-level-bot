@@ -1,6 +1,7 @@
 import { createCanvas } from '@napi-rs/canvas';
 import { cachedImage } from './imageCache.js';
 import { roundedRect, seeded } from './helpers.js';
+import { ANIME } from './animeStyles.js';
 
 // 30 خلفية = 10 أشكال × 3 ألوان لكل شكل
 export const BANNER_COUNT = 30;
@@ -360,7 +361,7 @@ export function renderBackground(style, pal, seed = 1) {
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext('2d');
 
-  STYLES[style](ctx, PALETTES[pal], seeded(seed));
+  (STYLES[style] ?? ANIME[style])(ctx, PALETTES[pal], seeded(seed));
   backgroundCache.set(key, canvas);
 
   return canvas;
