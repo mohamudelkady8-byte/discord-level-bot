@@ -79,7 +79,19 @@ const DEFS = [
   { id: 'goldaurora', name: 'شفق ذهبي', emoji: '✨', price: 1000, pal: 5, style: 1 },
   { id: 'emeraldsynth', name: 'زمرد نيون', emoji: '💚', price: 1000, pal: 3, style: 4 },
   { id: 'redcity', name: 'مدينة حمراء', emoji: '🔥', price: 1200, pal: 7, style: 8 },
-  { id: 'royal', name: 'ملكي', emoji: '👑', price: 1500, pal: 5, style: 0 }
+  { id: 'royal', name: 'ملكي', emoji: '👑', price: 1500, pal: 5, style: 0 },
+
+  // خلفيات أنمي
+  { id: 'anime_sakura', name: 'أنمي: غروب الساكورا', emoji: '🌸', price: 1500, pal: 4, style: 'sakuraDusk' },
+  { id: 'anime_rain', name: 'أنمي: شارع ممطر', emoji: '🌧️', price: 1500, pal: 6, style: 'rainStreet' },
+  { id: 'anime_moon', name: 'أنمي: قمر المدرسة', emoji: '🌕', price: 1500, pal: 6, style: 'schoolMoon' },
+  { id: 'anime_train', name: 'أنمي: قطر البحر', emoji: '🚃', price: 1800, pal: 2, style: 'seaTrain' },
+  { id: 'anime_clouds', name: 'أنمي: سما الصيف', emoji: '☁️', price: 1800, pal: 1, style: 'bigClouds' },
+  { id: 'anime_shrine', name: 'أنمي: بوابة المعبد', emoji: '⛩️', price: 2000, pal: 7, style: 'shrineGate' },
+  { id: 'anime_cyber', name: 'أنمي: ليلة المستقبل', emoji: '🌃', price: 2000, pal: 0, style: 'cyberNight' },
+  { id: 'anime_fireworks', name: 'أنمي: ألعاب نارية', emoji: '🎆', price: 2200, pal: 5, style: 'fireworks' },
+  { id: 'anime_snow', name: 'أنمي: قرية التلج', emoji: '❄️', price: 2200, pal: 1, style: 'snowVillage' },
+  { id: 'anime_comet', name: 'أنمي: ليلة المذنّب', emoji: '☄️', price: 2500, pal: 0, style: 'cometSky' }
 ];
 
 export const THEMES = [
