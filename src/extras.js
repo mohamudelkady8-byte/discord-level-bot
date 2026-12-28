@@ -6,10 +6,11 @@ import {
 } from './roleShop.js';
 import { handlePanelCommand, handlePanelInteraction, panelCommand } from './panel.js';
 import { handleSetupRoles, setupRolesCommand } from './setupRoles.js';
+import { addCoinsCommand, handleAddCoins } from './ownerCoins.js';
 import { handleShopInteraction, openShopFromCommand, shopCommand } from './shop.js';
 import { handleTodoCommand, handleTodoInteraction, todoCommand } from './todo.js';
 
-export const extraCommands = [shopCommand, roleShopCommand, examCommand, todoCommand, panelCommand, setupRolesCommand];
+export const extraCommands = [shopCommand, roleShopCommand, examCommand, todoCommand, panelCommand, setupRolesCommand, addCoinsCommand];
 
 export { openShopFromMessage } from './shop.js';
 export { openTodoFromMessage } from './todo.js';
@@ -32,6 +33,9 @@ export async function handleExtraCommand(interaction, settings) {
       return true;
     case 'setuproles':
       await handleSetupRoles(interaction, settings);
+      return true;
+    case 'addcoins':
+      await handleAddCoins(interaction, settings);
       return true;
     case 'panel':
       await handlePanelCommand(interaction);
